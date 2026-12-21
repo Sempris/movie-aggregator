@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import { analyticsEnabled, reopenConsent } from '@/lib/analytics';
+</script>
+
 <template>
   <footer class="mt-16 border-t border-seam">
     <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-xs text-ink-2 sm:px-6">
@@ -28,6 +32,11 @@
           >Trakt</a
         >
         API.
+      </p>
+      <p v-if="analyticsEnabled()">
+        <button type="button" class="underline underline-offset-2" @click="reopenConsent">
+          Cookie settings
+        </button>
       </p>
     </div>
   </footer>

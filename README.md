@@ -269,6 +269,9 @@ server for about €5–6 a month, with Caddy handling Let's Encrypt certificate
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
 ```
 
+**Google Analytics** (optional, with a built-in cookie consent banner): see
+[docs/google-analytics.md](docs/google-analytics.md).
+
 **Everything in Docker** (production-like, on one machine; not for a public server as is, because Postgres and
 Redis ports are published with default passwords):
 
