@@ -5,6 +5,7 @@ import { createPinia } from 'pinia';
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
 import { createApp } from 'vue';
 import App from './App.vue';
+import { initAnalytics } from './lib/analytics';
 import { router } from './router';
 
 const app = createApp(App);
@@ -17,4 +18,5 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 
 app.use(pinia);
 app.use(router);
+initAnalytics(router);
 app.mount('#app');

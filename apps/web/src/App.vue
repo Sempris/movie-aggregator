@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import AppHeader from '@/components/AppHeader.vue';
+import ConsentBanner from '@/components/ConsentBanner.vue';
 import MixerDrawer from '@/components/MixerDrawer.vue';
 import PreferenceConflictDialog from '@/components/PreferenceConflictDialog.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
@@ -35,4 +36,5 @@ onMounted(() => {
   </div>
   <MixerDrawer />
   <PreferenceConflictDialog />
+  <ConsentBanner />
 </template>

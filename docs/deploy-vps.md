@@ -128,6 +128,11 @@ callback URLs:
 
 Put the IDs and secrets in `apps/api/.env`, then run `dc up -d`.
 
+## 9. Optional: Google Analytics
+
+See [google-analytics.md](google-analytics.md). It includes the cookie consent banner that German and EU
+law require.
+
 ## Updating
 
 ```bash
