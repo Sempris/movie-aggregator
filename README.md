@@ -261,7 +261,16 @@ Migrations run as the release command. The same image runs the `app` and `worker
 **Vercel:** import the repository, set the root directory to `apps/web`, and add the environment variable
 `ENABLE_EXPERIMENTAL_COREPACK=1` so the pinned pnpm version is used.
 
-**Everything in Docker** (production-like, on one machine or a VPS):
+**One VPS with HTTPS (cheapest):** [docs/deploy-vps.md](docs/deploy-vps.md) runs the whole stack on one
+server for about €5–6 a month, with Caddy handling Let's Encrypt certificates. It uses
+`docker-compose.prod.yml`, which keeps Postgres and Redis off the public internet:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+```
+
+**Everything in Docker** (production-like, on one machine; not for a public server as is, because Postgres and
+Redis ports are published with default passwords):
 
 ```powershell
 docker compose --profile full up --build
