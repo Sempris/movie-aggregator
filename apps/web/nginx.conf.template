@@ -1,3 +1,9 @@
+# Keep the scheme a front proxy (Caddy in docker-compose.prod.yml) already set; fall back to nginx's own.
+map $http_x_forwarded_proto $forwarded_proto {
+  default $http_x_forwarded_proto;
+  ''      $scheme;
+}
+
 server {
   listen 80;
   server_name _;
@@ -11,14 +17,14 @@ server {
     proxy_pass ${API_UPSTREAM};
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
   }
 
   location /auth/oauth/ {
     proxy_pass ${API_UPSTREAM};
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
   }
 
   location /assets/ {

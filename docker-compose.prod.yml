@@ -1,0 +1,85 @@
+# Production overrides for running the whole stack on one VPS behind Caddy (HTTPS).
+# Step-by-step guide: docs/deploy-vps.md
+#
+# Run from the repository root:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+#
+# Reads DOMAIN and POSTGRES_PASSWORD from ./.env (copy .env.production.example to .env).
+# API keys and secrets still come from apps/api/.env.
+#
+# What this changes compared with docker-compose.yml:
+#   - Postgres, Redis, the API and nginx publish no ports: only Caddy (80/443) is reachable from outside.
+#     Docker bypasses ufw for published ports, so this matters even with a firewall.
+#   - Postgres uses POSTGRES_PASSWORD instead of the default "ratemix".
+#   - The public URLs and secure cookies follow DOMAIN.
+#   - Every service restarts after a crash or reboot, and container logs are capped.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql://ratemix:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/ratemix?schema=public
+  FRONTEND_URL: https://${DOMAIN:?set DOMAIN in .env}
+  CORS_ORIGINS: https://${DOMAIN}
+  OAUTH_REDIRECT_BASE_URL: https://${DOMAIN}
+  COOKIE_SECURE: 'true'
+  COOKIE_SAMESITE: lax
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports: !reset []
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    environment: *api-env
+    logging: *logging
+
+  api:
+    environment: *api-env
+    ports: !reset []
+    restart: unless-stopped
+    logging: *logging
+
+  worker:
+    environment: *api-env
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    ports: !reset []
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    profiles: [full]
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  # Holds the TLS certificates; keep it so Caddy doesn't re-request them on every restart.
+  caddy_data:
+  caddy_config:
