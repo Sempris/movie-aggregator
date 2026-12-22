@@ -133,6 +133,18 @@ Put the IDs and secrets in `apps/api/.env`, then run `dc up -d`.
 See [google-analytics.md](google-analytics.md). It includes the cookie consent banner that German and EU
 law require.
 
+## 10. Optional: Buy Me a Coffee button
+
+Add your Buy Me a Coffee page name (the part after `buymeacoffee.com/`) to `/opt/ratemix/.env`, then rebuild:
+
+```bash
+echo 'BUYMEACOFFEE_USERNAME=yourname' >> /opt/ratemix/.env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+```
+
+A yellow button appears in the footer, and a compact one in the header on tablets and desktops. It's a plain
+link, so nothing loads from Buy Me a Coffee until someone clicks it.
+
 ## Updating
 
 ```bash

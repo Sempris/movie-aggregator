@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import BuyMeACoffeeButton from '@/components/BuyMeACoffeeButton.vue';
 import { channelColor } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
@@ -67,6 +68,7 @@ const lamps = computed(() =>
       </form>
 
       <div class="ml-auto flex items-center gap-2">
+        <span class="hidden sm:contents"><BuyMeACoffeeButton compact /></span>
         <button
           type="button"
           class="flex h-10 items-center gap-2.5 rounded-sm border border-seam bg-strip px-3 text-sm font-semibold hover:border-ink-2"

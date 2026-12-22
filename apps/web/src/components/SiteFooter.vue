@@ -1,10 +1,23 @@
 <script setup lang="ts">
+import BuyMeACoffeeButton from '@/components/BuyMeACoffeeButton.vue';
 import { analyticsEnabled, reopenConsent } from '@/lib/analytics';
+import { buyMeACoffeeUrl } from '@/lib/support';
+
+const hasSupportLink = buyMeACoffeeUrl() !== null;
 </script>
 
 <template>
   <footer class="mt-16 border-t border-seam">
     <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-xs text-ink-2 sm:px-6">
+      <div
+        v-if="hasSupportLink"
+        class="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4"
+      >
+        <p class="text-sm text-ink">
+          RateMix is free to use. If you find it useful, a coffee helps keep the server running.
+        </p>
+        <BuyMeACoffeeButton />
+      </div>
       <p>
         Movie data and TMDB scores come from
         <a
