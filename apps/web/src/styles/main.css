@@ -18,6 +18,12 @@
   --color-vfd: #7ff5da;
   --color-vfd-dim: #2c4a45;
   --color-alert: #9b2c1f;
+  /* Primary buttons, dialog backdrops and fader slots. In day mode they match the ink. */
+  --color-accent: #1c2220;
+  --color-on-accent: #eceee8;
+  --color-accent-hover: #454f49;
+  --color-scrim: #1c2220;
+  --color-slot: #1c2220;
 
   --color-ch-tmdb: #0e7c86;
   --color-ch-imdb: #a67a08;
@@ -35,6 +41,36 @@
   --text-3xl: 2.441rem;
   --text-4xl: 3.052rem;
   --text-5xl: 3.815rem;
+}
+
+/*
+ * Night mode ("Studio Night"): the same tokens re-valued for a dark desk with an amber readout.
+ * Day is the default above; <html data-theme="night"> switches. See src/lib/theme.ts.
+ */
+:root[data-theme='night'] {
+  color-scheme: dark;
+
+  --color-panel: #12161d;
+  --color-strip: #1b212b;
+  --color-seam: #3a4454;
+  --color-well: #262d39;
+  --color-ink: #eef1f6;
+  --color-ink-2: #a9b3c4;
+  --color-display: #07090d;
+  --color-vfd: #ffb23e;
+  --color-vfd-dim: #3d2c12;
+  --color-alert: #ff7d6b;
+  --color-accent: #ffb23e;
+  --color-on-accent: #12161d;
+  --color-accent-hover: #ffc566;
+  --color-scrim: #000000;
+  --color-slot: #07090d;
+
+  --color-ch-tmdb: #22c3d6;
+  --color-ch-imdb: #f2c230;
+  --color-ch-rotten-tomatoes: #ff6a4d;
+  --color-ch-metacritic: #a593ff;
+  --color-ch-trakt: #ff62b0;
 }
 
 /* Score digits: Archivo's narrowest width with tabular figures, like meter readouts. */
@@ -59,6 +95,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     background: var(--color-panel);
     color: var(--color-ink);
     font-family: var(--font-sans);

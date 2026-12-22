@@ -6,7 +6,10 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { initAnalytics } from './lib/analytics';
+import { initTheme } from './lib/theme';
 import { router } from './router';
+
+initTheme();
 
 const app = createApp(App);
 const pinia = createPinia();

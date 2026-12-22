@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BuyMeACoffeeButton from '@/components/BuyMeACoffeeButton.vue';
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import { channelColor } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
@@ -50,22 +51,23 @@ const lamps = computed(() =>
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
       <RouterLink :to="{ name: 'home' }" class="wordmark text-xl leading-none">RateMix</RouterLink>
 
-      <form
-        role="search"
-        class="order-last w-full sm:order-none sm:w-auto sm:flex-1"
-        @submit.prevent="onSubmit"
-      >
-        <label for="site-search" class="sr-only">Search movies</label>
-        <input
-          id="site-search"
-          v-model="query"
-          type="search"
-          autocomplete="off"
-          placeholder="Search movies"
-          class="h-10 w-full max-w-lg rounded-sm border border-seam bg-strip px-3 text-base placeholder:text-ink-2 focus:border-ink focus:outline-none"
-          @input="onInput"
-        />
-      </form>
+      <!-- Below lg the search field gets a full-width row of its own (with the day/night button),
+           so it is never squeezed by the buttons on the right. -->
+      <div class="order-last flex w-full items-center gap-2 lg:order-none lg:w-auto lg:flex-1">
+        <form role="search" class="min-w-0 flex-1" @submit.prevent="onSubmit">
+          <label for="site-search" class="sr-only">Search movies</label>
+          <input
+            id="site-search"
+            v-model="query"
+            type="search"
+            autocomplete="off"
+            placeholder="Search movies"
+            class="h-10 w-full rounded-sm border border-seam bg-strip px-3 text-base placeholder:text-ink-2 lg:max-w-lg focus:border-ink focus:outline-none"
+            @input="onInput"
+          />
+        </form>
+        <ThemeToggle />
+      </div>
 
       <div class="ml-auto flex items-center gap-2">
         <span class="hidden sm:contents"><BuyMeACoffeeButton compact /></span>

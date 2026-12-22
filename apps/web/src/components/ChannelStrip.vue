@@ -110,7 +110,7 @@ function onWeight(value: number[] | undefined) {
       ]"
       @update:model-value="onWeight"
     >
-      <SliderTrack class="relative grow rounded-full bg-ink/80" :class="vertical ? 'w-1' : 'h-1'">
+      <SliderTrack class="relative grow rounded-full bg-slot/80" :class="vertical ? 'w-1' : 'h-1'">
         <SliderRange
           class="absolute rounded-full bg-(--ch)"
           :class="vertical ? 'w-full' : 'h-full'"

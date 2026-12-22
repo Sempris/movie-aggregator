@@ -40,7 +40,7 @@ const facts = computed(() => {
       <p class="text-ink-2">{{ error }}</p>
       <button
         type="button"
-        class="self-start rounded-sm bg-ink px-4 py-2 text-sm font-semibold text-strip"
+        class="self-start rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-on-accent"
         @click="reload"
       >
         Try again

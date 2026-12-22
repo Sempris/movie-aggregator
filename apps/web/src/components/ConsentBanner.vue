@@ -32,7 +32,7 @@ const visible = computed(() => analyticsEnabled() && analyticsConsent.value === 
       </button>
       <button
         type="button"
-        class="flex-1 rounded-sm bg-ink px-4 py-2 text-sm font-semibold text-strip hover:bg-ink-2 sm:flex-none"
+        class="flex-1 rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover sm:flex-none"
         @click="setAnalyticsConsent('granted', router)"
       >
         Accept

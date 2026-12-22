@@ -120,7 +120,7 @@ function showIssue(issues: ReadonlyArray<{ message: string }>) {
       <button
         type="submit"
         :disabled="submitting"
-        class="h-10 rounded-sm bg-ink px-4 text-sm font-semibold text-strip hover:bg-ink-2 disabled:opacity-60"
+        class="h-10 rounded-sm bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
       >
         {{ submitting ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account' }}
       </button>
