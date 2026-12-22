@@ -11,6 +11,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lo
 ARG VITE_API_URL=
 ARG VITE_SENTRY_DSN=
 ARG VITE_GA_MEASUREMENT_ID=
+ARG VITE_BUYMEACOFFEE_USERNAME=
 RUN pnpm --filter @ratemix/shared build && pnpm --filter @ratemix/web exec vite build
 
 FROM nginx:1.29-alpine
