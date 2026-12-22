@@ -27,7 +27,7 @@ const movie = computed(() =>
   <DialogRoot v-model:open="ui.mixerOpen">
     <DialogPortal>
       <DialogOverlay
-        class="fixed inset-0 z-40 bg-ink/30 data-[state=open]:animate-[fade-in_150ms_ease-out]"
+        class="fixed inset-0 z-40 bg-scrim/30 data-[state=open]:animate-[fade-in_150ms_ease-out]"
       />
       <DialogContent
         class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-seam bg-panel p-5 shadow-2xl focus:outline-none data-[state=open]:animate-[slide-in_200ms_ease-out]"

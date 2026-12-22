@@ -38,7 +38,7 @@ const caption = computed(() => {
     </div>
     <div class="rounded-md bg-display px-4 pt-3 pb-4 shadow-[inset_0_2px_6px_rgb(0_0_0/0.45)]">
       <p
-        class="numerals text-vfd [text-shadow:0_0_18px_rgb(127_245_218/0.35)]"
+        class="numerals text-vfd [text-shadow:0_0_18px_color-mix(in_srgb,var(--color-vfd)_35%,transparent)]"
         :class="size === 'small' ? 'text-5xl leading-none' : 'text-[5.5rem] leading-[0.9]'"
         data-testid="your-score"
         :aria-label="target === null ? 'No score' : `${Math.round(target)} out of 100`"
