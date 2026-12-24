@@ -120,15 +120,23 @@ export class MoviesService implements MoviesApi {
     if (this.tmdb.isConfigured()) {
       try {
         const found = await this.discoverTmdb(input, now);
-        const movies = await this.cache.getMany(found.movieIds);
+        let movies = await this.cache.getMany(found.movieIds);
         const ordered = found.movieIds.flatMap((id) => (movies.has(id) ? [movies.get(id)!] : []));
-        void this.prefetch(ordered.slice(0, SEARCH_PREFETCH_COUNT), now);
+        // Unlike search (a few likely hits), every card on a browse page shows its sources, so all
+        // of them get their missing ratings. Background fetches stay within the OMDb budget for
+        // non-interactive work, and each title is only fetched once. Awaited, so the response
+        // already says which titles are pending and the page knows to check back.
+        const requested = await this.prefetch(ordered, now);
+        if (requested > 0) movies = await this.cache.getMany(found.movieIds);
         return {
           ...base,
           totalPages: found.totalPages,
           totalResults: found.totalResults,
           origin: 'tmdb',
-          results: ordered.map((movie) => toSummaryDto(movie, definitions, now)),
+          results: found.movieIds.flatMap((id) => {
+            const movie = movies.get(id);
+            return movie ? [toSummaryDto(movie, definitions, now)] : [];
+          }),
         };
       } catch (error) {
         this.logger.warn(
@@ -321,16 +329,19 @@ export class MoviesService implements MoviesApi {
     return result;
   }
 
-  private async prefetch(movies: readonly CachedMovie[], now: Date): Promise<void> {
+  /** Queues missing ratings in the background; returns how many titles had something queued. */
+  private async prefetch(movies: readonly CachedMovie[], now: Date): Promise<number> {
+    let requested = 0;
     for (const movie of movies) {
-      await this.ingestion
-        .ensureRatings(movie, 'catalog', now)
-        .catch((error) =>
-          this.logger.debug(
-            { movieId: movie.id, err: errorMessage(error) },
-            'Prefetch enqueue failed',
-          ),
+      const providers = await this.ingestion.ensureRatings(movie, 'catalog', now).catch((error) => {
+        this.logger.debug(
+          { movieId: movie.id, err: errorMessage(error) },
+          'Prefetch enqueue failed',
         );
+        return [];
+      });
+      if (providers.length > 0) requested += 1;
     }
+    return requested;
   }
 }

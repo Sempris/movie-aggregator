@@ -130,4 +130,49 @@ test.describe('browsing by genre and decade', () => {
     await rail.getByTestId('rail-more').click();
     await expect(page).toHaveURL(new RegExp(`/genres/${genre.slug}$`));
   });
+
+  test('cards fill in their sources while ratings are fetched, without a reload', async ({
+    page,
+  }) => {
+    let calls = 0;
+    await mockTrpc(page, {
+      ...defaultHandlers,
+      'movies.discover': (raw) => {
+        calls += 1;
+        const input = raw as DiscoverInput;
+        // First answer: only TMDB, the other sources queued. Later answers: all five.
+        const fetched = calls > 1;
+        return {
+          genre: input.genre ?? null,
+          decade: input.decade ?? null,
+          sort: input.sort,
+          page: input.page,
+          totalPages: 1,
+          totalResults: 1,
+          origin: 'tmdb',
+          results: [
+            {
+              ...fixtureMovie,
+              ratings: fetched ? fixtureMovie.ratings : fixtureMovie.ratings.slice(0, 1),
+              ratingsPending: !fetched,
+            },
+          ],
+        };
+      },
+    });
+    await page.goto('/genres/war');
+    const card = page.getByTestId('browse-grid').getByRole('link').first();
+    await expect(
+      card.getByRole('img', { name: 'Based on 1 of 5 sources you have on' }),
+    ).toBeVisible();
+    await expect(
+      card.getByRole('img', { name: 'Based on 5 of 5 sources you have on' }),
+    ).toBeVisible({
+      timeout: 10_000,
+    });
+    // Nothing left to wait for: no further requests.
+    const settled = calls;
+    await page.waitForTimeout(5000);
+    expect(calls).toBe(settled);
+  });
 });
