@@ -40,6 +40,9 @@ export interface MovieMetadataPatch {
   runtimeMinutes?: number | null;
   genres?: string[];
   popularity?: number | null;
+  /** YouTube video ID of the chosen trailer; null when the title has none. */
+  trailerKey?: string | null;
+  trailerName?: string | null;
 }
 
 export type AdapterResult =

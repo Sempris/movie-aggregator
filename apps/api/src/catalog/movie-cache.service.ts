@@ -115,6 +115,8 @@ export class MovieCacheService {
       backdropPath: row.backdropPath,
       runtimeMinutes: row.runtimeMinutes,
       genres: row.genres,
+      trailerKey: row.trailerKey,
+      trailerName: row.trailerName,
       detailsFetchedAt: iso(row.detailsFetchedAt),
       ratings: row.ratings.flatMap((rating) =>
         isSourceId(rating.sourceId)

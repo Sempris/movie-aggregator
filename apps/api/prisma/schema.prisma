@@ -27,6 +27,9 @@ model Movie {
   runtimeMinutes   Int?      @map("runtime_minutes")
   genres           String[]  @default([])
   popularity       Float?
+  /// YouTube video ID of the trailer picked from TMDB's videos; refreshed with the details.
+  trailerKey       String?   @map("trailer_key")
+  trailerName      String?   @map("trailer_name")
   /// Set once full TMDB details (including imdb_id) have been stored.
   detailsFetchedAt DateTime? @map("details_fetched_at")
   /// Throttled "someone opened this title" marker; scheduled refreshes focus on viewed titles.

@@ -47,6 +47,16 @@ export interface MovieDetailDto extends MovieSummaryDto {
   /** Composite for the requesting user (server-side preferences, or defaults for guests). */
   compositeScore: { score: number | null; basedOn: SourceId[] };
   links: { tmdb: string; imdb: string | null };
+  /** The title's trailer on YouTube, or null when TMDB lists none. */
+  trailer: TrailerDto | null;
+}
+
+export interface TrailerDto {
+  name: string;
+  /** Privacy-enhanced embed (youtube-nocookie.com); load it only after the visitor asks. */
+  embedUrl: string;
+  /** The video's page on YouTube. */
+  watchUrl: string;
 }
 
 export interface MovieListDto {

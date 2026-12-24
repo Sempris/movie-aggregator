@@ -7,12 +7,13 @@ import {
   type ProviderId,
   type ProviderStateDto,
   type SourceDefinition,
+  type TrailerDto,
   computeCompositeScore,
   formatRawScore,
 } from '@ratemix/shared';
 import type { CachedMovie, CachedSync } from '../catalog/cached-movie';
 import { STALE_QUEUED_MS } from '../catalog/refresh-policy';
-import { tmdbImageUrl } from '../sources/tmdb/tmdb.client';
+import { isYoutubeKey, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
 
 export function isRatingsPending(syncs: readonly CachedSync[], now: Date): boolean {
   return syncs.some(
@@ -101,5 +102,18 @@ export function toDetailDto(
       tmdb: `https://www.themoviedb.org/movie/${movie.tmdbId}`,
       imdb: movie.imdbId ? `https://www.imdb.com/title/${movie.imdbId}/` : null,
     },
+    trailer: toTrailerDto(movie.trailerKey, movie.trailerName),
+  };
+}
+
+export function toTrailerDto(
+  key: string | null | undefined,
+  name: string | null | undefined,
+): TrailerDto | null {
+  if (!key || !isYoutubeKey(key)) return null;
+  return {
+    name: name || 'Trailer',
+    embedUrl: `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&rel=0`,
+    watchUrl: `https://www.youtube.com/watch?v=${key}`,
   };
 }

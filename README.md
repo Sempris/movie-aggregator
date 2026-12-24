@@ -109,14 +109,15 @@ To stop: press `Ctrl+C`, then `pnpm db:down` (your data stays in Docker volumes)
 
 ### Troubleshooting
 
-| Symptom                                                 | Fix                                                                                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Invalid environment configuration` when the API starts | The message lists each bad variable. Usually `JWT_ACCESS_SECRET` is shorter than 32 characters.                     |
-| Home page says the catalog is empty                     | `TMDB_API_KEY` is missing from `apps\api\.env`. Restart `pnpm dev` after adding it.                                 |
-| `Can't reach database server` / Redis errors            | Docker Desktop isn't running, or `pnpm db:up` wasn't run. Check with `docker compose ps`.                           |
-| Ports 5432 or 6379 already in use                       | Another Postgres/Redis is running locally. Stop it, or change the port mappings in `docker-compose.yml` and `.env`. |
-| Rotten Tomatoes/Metacritic show "No score"              | Normal for some titles: OMDb doesn't include them for every film.                                                   |
-| `ERR_PNPM_IGNORED_BUILDS` during install                | A new dependency wants to run an install script. Add it to `allowBuilds` in `pnpm-workspace.yaml`.                  |
+| Symptom                                                 | Fix                                                                                                                                 |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Invalid environment configuration` when the API starts | The message lists each bad variable. Usually `JWT_ACCESS_SECRET` is shorter than 32 characters.                                     |
+| Home page says the catalog is empty                     | `TMDB_API_KEY` is missing from `apps\api\.env`. Restart `pnpm dev` after adding it.                                                 |
+| `Can't reach database server` / Redis errors            | Docker Desktop isn't running, or `pnpm db:up` wasn't run. Check with `docker compose ps`.                                           |
+| Ports 5432 or 6379 already in use                       | Another Postgres/Redis is running locally. Stop it, or change the port mappings in `docker-compose.yml` and `.env`.                 |
+| Rotten Tomatoes/Metacritic show "No score"              | Normal for some titles: OMDb doesn't include them for every film.                                                                   |
+| `Property 'xyz' does not exist on type …` from the API  | The generated database client is older than the schema (after a `git pull`). Run `pnpm db:migrate`; `pnpm dev` also regenerates it. |
+| `ERR_PNPM_IGNORED_BUILDS` during install                | A new dependency wants to run an install script. Add it to `allowBuilds` in `pnpm-workspace.yaml`.                                  |
 
 ## Getting API keys
 

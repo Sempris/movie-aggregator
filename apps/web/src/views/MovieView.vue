@@ -3,6 +3,7 @@ import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
 import MixerConsole from '@/components/MixerConsole.vue';
 import SourceReadouts from '@/components/SourceReadouts.vue';
+import TrailerPlayer from '@/components/TrailerPlayer.vue';
 import { useMovieDetail } from '@/composables/useMovieDetail';
 import { formatRuntime } from '@/lib/format';
 
@@ -89,6 +90,9 @@ const facts = computed(() => {
           <p v-if="error && movie" class="text-sm text-alert" role="status">{{ error }}</p>
 
           <div class="flex flex-wrap gap-4 text-sm font-semibold">
+            <a v-if="movie?.trailer" href="#trailer" class="underline underline-offset-4">
+              Watch trailer
+            </a>
             <a
               v-if="movie?.links.tmdb"
               :href="movie.links.tmdb"
@@ -112,6 +116,12 @@ const facts = computed(() => {
       </div>
 
       <MixerConsole :key="tmdbId" :movie="shown" sweep-in />
+      <TrailerPlayer
+        v-if="movie?.trailer"
+        :trailer="movie.trailer"
+        :title="movie.title"
+        :backdrop-url="movie.backdropUrl"
+      />
       <SourceReadouts v-if="movie" :movie="movie" />
     </template>
   </div>
