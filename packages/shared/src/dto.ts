@@ -49,6 +49,35 @@ export interface MovieDetailDto extends MovieSummaryDto {
   links: { tmdb: string; imdb: string | null };
   /** The title's trailer on YouTube, or null when TMDB lists none. */
   trailer: TrailerDto | null;
+  /** Key crew and top cast; null until TMDB credits have been fetched for this title. */
+  credits: CreditsDto | null;
+  /** TMDB keywords ("themes"), e.g. "time travel". */
+  keywords: string[];
+}
+
+export interface PersonDto {
+  tmdbId: number;
+  name: string;
+  /** The person's page on TMDB. */
+  url: string;
+}
+
+export interface WriterDto extends PersonDto {
+  /** "Screenplay", "Novel", …; "Writer" for a plain writing credit. */
+  job: string;
+}
+
+export interface CastMemberDto extends PersonDto {
+  character: string | null;
+  photoUrl: string | null;
+}
+
+export interface CreditsDto {
+  directors: PersonDto[];
+  writers: WriterDto[];
+  music: PersonDto[];
+  cinematography: PersonDto[];
+  cast: CastMemberDto[];
 }
 
 export interface TrailerDto {

@@ -2,6 +2,8 @@
 import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
 import MixerConsole from '@/components/MixerConsole.vue';
+import MovieCredits from '@/components/MovieCredits.vue';
+import MovieThemes from '@/components/MovieThemes.vue';
 import SourceReadouts from '@/components/SourceReadouts.vue';
 import TrailerPlayer from '@/components/TrailerPlayer.vue';
 import { useMovieDetail } from '@/composables/useMovieDetail';
@@ -83,6 +85,9 @@ const facts = computed(() => {
           <p v-if="movie?.overview" class="max-w-[68ch] text-base leading-relaxed">
             {{ movie.overview }}
           </p>
+
+          <MovieCredits v-if="movie?.credits" :credits="movie.credits" />
+          <MovieThemes v-if="movie?.keywords.length" :keywords="movie.keywords" />
 
           <p v-if="shown?.ratingsPending" class="text-sm text-ink-2" role="status">
             Some sources are still being fetched. Scores fill in as they arrive.

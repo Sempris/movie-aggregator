@@ -1,3 +1,4 @@
+import { parseStoredCredits } from './credits';
 import { Injectable, Logger } from '@nestjs/common';
 import { type ProviderSyncStatus, isProviderId, isSourceId } from '@ratemix/shared';
 import { errorMessage } from '../common/errors';
@@ -117,6 +118,8 @@ export class MovieCacheService {
       genres: row.genres,
       trailerKey: row.trailerKey,
       trailerName: row.trailerName,
+      credits: parseStoredCredits(row.credits),
+      keywords: row.keywords,
       detailsFetchedAt: iso(row.detailsFetchedAt),
       ratings: row.ratings.flatMap((rating) =>
         isSourceId(rating.sourceId)

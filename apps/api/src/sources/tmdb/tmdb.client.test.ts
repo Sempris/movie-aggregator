@@ -37,12 +37,12 @@ describe('TmdbClient', () => {
     expect(fetchFn).toHaveBeenCalledOnce();
   });
 
-  it('asks for videos in the same details request', async () => {
+  it('asks for videos, credits and keywords in the same details request', async () => {
     const fetchFn = mockFetch([
       {
         match: (url) =>
           url.pathname.endsWith('/movie/550') &&
-          url.searchParams.get('append_to_response') === 'external_ids,videos' &&
+          url.searchParams.get('append_to_response') === 'external_ids,videos,credits,keywords' &&
           url.searchParams.get('include_video_language') === 'en,null,de',
         body: { id: 550, title: 'Fight Club' },
       },

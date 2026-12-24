@@ -30,6 +30,10 @@ model Movie {
   /// YouTube video ID of the trailer picked from TMDB's videos; refreshed with the details.
   trailerKey       String?   @map("trailer_key")
   trailerName      String?   @map("trailer_name")
+  /// Key crew and top cast (see src/catalog/credits.ts); null until TMDB details include credits.
+  credits          Json?
+  /// TMDB keywords shown as themes on the movie page.
+  keywords         String[]  @default([])
   /// Set once full TMDB details (including imdb_id) have been stored.
   detailsFetchedAt DateTime? @map("details_fetched_at")
   /// Throttled "someone opened this title" marker; scheduled refreshes focus on viewed titles.

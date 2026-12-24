@@ -1,6 +1,13 @@
 import { normalizeScore, roundTo } from '@ratemix/shared';
 import { PermanentProviderError, RateLimitedError, UpstreamError } from '../../common/errors';
 import { type FetchFn, USER_AGENT, parseRetryAfterMs, requestJson } from '../../common/http';
+import {
+  MAX_CAST,
+  MAX_KEYWORDS,
+  type StoredCredits,
+  type StoredPerson,
+  type StoredWriter,
+} from '../../catalog/credits';
 import type { MovieMetadataPatch, NormalizedRating } from '../adapter.types';
 
 const API_BASE = 'https://api.themoviedb.org/3';
@@ -32,12 +39,29 @@ export interface TmdbVideo {
   published_at?: string;
 }
 
+export interface TmdbCastMember {
+  id: number;
+  name: string;
+  character?: string | null;
+  order?: number;
+  profile_path?: string | null;
+}
+
+export interface TmdbCrewMember {
+  id: number;
+  name: string;
+  job?: string;
+  department?: string;
+}
+
 export interface TmdbMovieDetails extends TmdbMovieSummary {
   imdb_id?: string | null;
   runtime?: number | null;
   genres?: Array<{ id: number; name: string }>;
   external_ids?: { imdb_id?: string | null };
   videos?: { results?: TmdbVideo[] };
+  credits?: { cast?: TmdbCastMember[]; crew?: TmdbCrewMember[] };
+  keywords?: { keywords?: Array<{ id: number; name: string }> };
 }
 
 export interface TmdbPage<T> {
@@ -115,8 +139,47 @@ export function pickTrailer(videos: TmdbVideo[] | undefined): { key: string; nam
   return best ? { key: best.key, name: best.name?.trim() || 'Trailer' } : null;
 }
 
+/** Writing credits shown on a movie page, in this order; other writing jobs are left out. */
+const WRITING_JOBS = ['Screenplay', 'Writer', 'Story', 'Novel', 'Author'];
+
+function uniquePeople<T extends StoredPerson>(list: T[], max: number): T[] {
+  const seen = new Set<number>();
+  return list.filter((person) => !seen.has(person.id) && seen.add(person.id)).slice(0, max);
+}
+
+/** Keeps the roles a movie page shows: director, writers, composer, cinematographer, top cast. */
+export function creditsFromTmdb(credits: NonNullable<TmdbMovieDetails['credits']>): StoredCredits {
+  const crew = credits.crew ?? [];
+  const byJob = (jobs: string[]) =>
+    crew
+      .filter((member) => member.job && jobs.includes(member.job))
+      .sort((a, b) => jobs.indexOf(a.job!) - jobs.indexOf(b.job!))
+      .map((member) => ({ id: member.id, name: member.name, job: member.job! }));
+  const person = ({ id, name }: StoredPerson): StoredPerson => ({ id, name });
+  return {
+    directors: uniquePeople(byJob(['Director']).map(person), 3),
+    writers: uniquePeople<StoredWriter>(byJob(WRITING_JOBS), 4),
+    music: uniquePeople(byJob(['Original Music Composer', 'Music']).map(person), 2),
+    cinematography: uniquePeople(byJob(['Director of Photography']).map(person), 2),
+    cast: [...(credits.cast ?? [])]
+      .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+      .slice(0, MAX_CAST)
+      .map((member) => ({
+        id: member.id,
+        name: member.name,
+        character: member.character?.trim() || null,
+        profilePath: member.profile_path ?? null,
+      })),
+  };
+}
+
+export function keywordsFromTmdb(keywords: NonNullable<TmdbMovieDetails['keywords']>): string[] {
+  const names = (keywords.keywords ?? []).map((keyword) => keyword.name.trim()).filter(Boolean);
+  return [...new Set(names)].slice(0, MAX_KEYWORDS);
+}
+
 /** Fields present in list/search payloads. Never overwrites detail-only fields. */
-export function metadataFromSummary(movie: TmdbMovieSummary): MovieMetadataPatch {
+export function metadataFromSummary(movie: TmdbMovieSummary): Omit<MovieMetadataPatch, 'credits'> {
   const release = parseReleaseDate(movie.release_date);
   return {
     title: movie.title,
@@ -138,6 +201,8 @@ export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch
     genres: (movie.genres ?? []).map((genre) => genre.name),
     // Only details carry videos; a refresh that finds none clears a trailer TMDB has removed.
     ...trailerFields(movie),
+    ...(movie.credits ? { credits: creditsFromTmdb(movie.credits) } : {}),
+    ...(movie.keywords ? { keywords: keywordsFromTmdb(movie.keywords) } : {}),
   };
 }
 
@@ -189,7 +254,7 @@ export class TmdbClient {
   /** Returns null when TMDB doesn't know the ID. */
   async getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails | null> {
     return this.get<TmdbMovieDetails>(`/movie/${tmdbId}`, {
-      append_to_response: 'external_ids,videos',
+      append_to_response: 'external_ids,videos,credits,keywords',
       include_video_language: 'en,null,de',
       language: 'en-US',
     });

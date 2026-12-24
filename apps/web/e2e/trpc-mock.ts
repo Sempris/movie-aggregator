@@ -181,6 +181,42 @@ export const fixtureMovie: MovieDetailDto = {
   },
   links: { tmdb: 'https://www.themoviedb.org/movie/1001', imdb: null },
   trailer: null,
+  credits: {
+    directors: [{ tmdbId: 9001, name: 'Ada Reyes', url: 'https://www.themoviedb.org/person/9001' }],
+    writers: [
+      {
+        tmdbId: 9002,
+        name: 'Tom Okafor',
+        url: 'https://www.themoviedb.org/person/9002',
+        job: 'Screenplay',
+      },
+      {
+        tmdbId: 9003,
+        name: 'Lena Moss',
+        url: 'https://www.themoviedb.org/person/9003',
+        job: 'Novel',
+      },
+    ],
+    music: [{ tmdbId: 9004, name: 'Iris Vale', url: 'https://www.themoviedb.org/person/9004' }],
+    cinematography: [],
+    cast: [
+      {
+        tmdbId: 9010,
+        name: 'Mara Quinn',
+        url: 'https://www.themoviedb.org/person/9010',
+        character: 'Harbor Master',
+        photoUrl: null,
+      },
+      {
+        tmdbId: 9011,
+        name: 'Joel Avery',
+        url: 'https://www.themoviedb.org/person/9011',
+        character: null,
+        photoUrl: null,
+      },
+    ],
+  },
+  keywords: ['lighthouse', 'coming of age'],
 };
 
 export const defaultHandlers: Record<string, Handler> = {

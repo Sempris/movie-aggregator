@@ -307,8 +307,9 @@ export class RatingsRepository {
     patch: MovieMetadataPatch,
     detailsFetchedAt: Date | null,
   ): Promise<void> {
-    const { imdbId, ...rest } = patch;
+    const { imdbId, credits, ...rest } = patch;
     const update: Prisma.MovieUpdateInput = definedOnly(rest);
+    if (credits) update.credits = credits as unknown as Prisma.InputJsonValue;
     if (detailsFetchedAt) update.detailsFetchedAt = detailsFetchedAt;
 
     if (imdbId) {

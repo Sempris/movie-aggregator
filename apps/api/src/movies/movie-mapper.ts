@@ -7,11 +7,13 @@ import {
   type ProviderId,
   type ProviderStateDto,
   type SourceDefinition,
+  type CreditsDto,
   type TrailerDto,
   computeCompositeScore,
   formatRawScore,
 } from '@ratemix/shared';
 import type { CachedMovie, CachedSync } from '../catalog/cached-movie';
+import type { StoredCredits } from '../catalog/credits';
 import { STALE_QUEUED_MS } from '../catalog/refresh-policy';
 import { isYoutubeKey, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
 
@@ -103,6 +105,30 @@ export function toDetailDto(
       imdb: movie.imdbId ? `https://www.imdb.com/title/${movie.imdbId}/` : null,
     },
     trailer: toTrailerDto(movie.trailerKey, movie.trailerName),
+    credits: toCreditsDto(movie.credits),
+    keywords: movie.keywords ?? [],
+  };
+}
+
+const personUrl = (id: number) => `https://www.themoviedb.org/person/${id}`;
+
+export function toCreditsDto(credits: StoredCredits | null | undefined): CreditsDto | null {
+  if (!credits) return null;
+  const person = ({ id, name }: { id: number; name: string }) => ({
+    tmdbId: id,
+    name,
+    url: personUrl(id),
+  });
+  return {
+    directors: credits.directors.map(person),
+    writers: credits.writers.map((writer) => ({ ...person(writer), job: writer.job })),
+    music: credits.music.map(person),
+    cinematography: credits.cinematography.map(person),
+    cast: credits.cast.map((member) => ({
+      ...person(member),
+      character: member.character,
+      photoUrl: tmdbImageUrl(member.profilePath, 'w185'),
+    })),
   };
 }
 

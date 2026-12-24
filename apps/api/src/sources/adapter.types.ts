@@ -1,3 +1,4 @@
+import type { StoredCredits } from '../catalog/credits';
 import type { ProviderId, SourceId } from '@ratemix/shared';
 
 /** What an adapter needs to know about a title to look it up. */
@@ -43,6 +44,10 @@ export interface MovieMetadataPatch {
   /** YouTube video ID of the chosen trailer; null when the title has none. */
   trailerKey?: string | null;
   trailerName?: string | null;
+  /** Key crew and top cast; only details carry it. */
+  credits?: StoredCredits;
+  /** TMDB keywords ("themes"), e.g. "time travel". */
+  keywords?: string[];
 }
 
 export type AdapterResult =
