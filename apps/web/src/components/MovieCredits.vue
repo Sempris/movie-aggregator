@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreditsDto, PersonDto, WriterDto } from '@ratemix/shared';
+import { type CreditsDto, type PersonDto, type WriterDto, slugify } from '@ratemix/shared';
 import { computed, reactive } from 'vue';
 
 /** Key crew and the top-billed cast, right under a movie's title and description. */
@@ -7,8 +7,17 @@ const props = defineProps<{ credits: CreditsDto }>();
 
 interface CrewRow {
   label: string;
+  /** The person-page role this credit belongs to. */
+  role: string;
   people: Array<PersonDto & { note?: string }>;
 }
+
+/** Each name opens that person's movies on RateMix, in the role credited here. */
+const personRoute = (person: PersonDto, role: string) => ({
+  name: 'person',
+  params: { id: person.tmdbId, slug: slugify(person.name) },
+  query: { role },
+});
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -16,13 +25,18 @@ const crew = computed<CrewRow[]>(() => {
   const { directors, writers, music, cinematography } = props.credits;
   const writerNote = (writer: WriterDto) => (writer.job === 'Writer' ? undefined : writer.job);
   return [
-    { label: plural(directors.length, 'Director', 'Directors'), people: directors },
+    {
+      label: plural(directors.length, 'Director', 'Directors'),
+      role: 'directing',
+      people: directors,
+    },
     {
       label: plural(writers.length, 'Writer', 'Writers'),
+      role: 'writing',
       people: writers.map((writer) => ({ ...writer, note: writerNote(writer) })),
     },
-    { label: 'Music', people: music },
-    { label: 'Cinematography', people: cinematography },
+    { label: 'Music', role: 'sound', people: music },
+    { label: 'Cinematography', role: 'camera', people: cinematography },
   ].filter((row) => row.people.length > 0);
 });
 
@@ -48,12 +62,10 @@ const initials = (name: string) =>
         <dt class="font-semibold text-ink-2">{{ row.label }}</dt>
         <dd>
           <template v-for="(person, index) in row.people" :key="`${person.tmdbId}-${index}`">
-            <a
-              :href="person.url"
-              target="_blank"
-              rel="noopener"
+            <RouterLink
+              :to="personRoute(person, row.role)"
               class="font-semibold underline-offset-4 hover:underline"
-              >{{ person.name }}</a
+              >{{ person.name }}</RouterLink
             ><span v-if="person.note" class="text-ink-2"> ({{ person.note }})</span
             ><span v-if="index < row.people.length - 1">, </span>
           </template>
@@ -65,10 +77,8 @@ const initials = (name: string) =>
       <h2 class="text-sm font-semibold text-ink-2">Cast</h2>
       <ul class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cast">
         <li v-for="member in credits.cast" :key="member.tmdbId">
-          <a
-            :href="member.url"
-            target="_blank"
-            rel="noopener"
+          <RouterLink
+            :to="personRoute(member, 'acting')"
             class="group flex items-center gap-3 rounded-sm"
           >
             <img
@@ -98,7 +108,7 @@ const initials = (name: string) =>
                 {{ member.character }}
               </span>
             </span>
-          </a>
+          </RouterLink>
         </li>
       </ul>
     </div>

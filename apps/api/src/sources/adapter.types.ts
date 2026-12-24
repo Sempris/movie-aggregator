@@ -1,4 +1,4 @@
-import type { StoredCredits } from '../catalog/credits';
+import type { StoredCredits, StoredTheme } from '../catalog/credits';
 import type { ProviderId, SourceId } from '@ratemix/shared';
 
 /** What an adapter needs to know about a title to look it up. */
@@ -46,8 +46,8 @@ export interface MovieMetadataPatch {
   trailerName?: string | null;
   /** Key crew and top cast; only details carry it. */
   credits?: StoredCredits;
-  /** TMDB keywords ("themes"), e.g. "time travel". */
-  keywords?: string[];
+  /** TMDB keywords shown as themes, e.g. "time travel", with their IDs. */
+  themes?: StoredTheme[];
 }
 
 export type AdapterResult =

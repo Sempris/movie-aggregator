@@ -24,6 +24,20 @@ export const router = createRouter({
       component: () => import('./views/BrowseView.vue'),
       props: (route) => ({ decade: Number(String(route.params['decade']).slice(0, 4)) }),
     },
+    {
+      // /themes/9715/superhero; the name part is only for readable links.
+      path: '/themes/:id(\\d+)/:slug?',
+      name: 'theme',
+      component: () => import('./views/BrowseView.vue'),
+      props: (route) => ({ keyword: Number(route.params['id']) }),
+    },
+    {
+      // /people/287/brad-pitt
+      path: '/people/:id(\\d+)/:slug?',
+      name: 'person',
+      component: () => import('./views/BrowseView.vue'),
+      props: (route) => ({ person: Number(route.params['id']) }),
+    },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
     { path: '/signin', name: 'signin', component: () => import('./views/SignInView.vue') },
     {

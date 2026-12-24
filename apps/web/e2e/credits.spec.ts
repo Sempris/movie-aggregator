@@ -16,7 +16,7 @@ test.describe('cast, crew and themes', () => {
     );
     await expect(credits.getByRole('link', { name: 'Ada Reyes' })).toHaveAttribute(
       'href',
-      'https://www.themoviedb.org/person/9001',
+      '/people/9001/ada-reyes?role=directing',
     );
 
     // Cast: name, character, initials when there's no photo.
@@ -27,7 +27,7 @@ test.describe('cast, crew and themes', () => {
     await expect(cast.first()).toContainText('Harbor Master');
     await expect(cast.nth(1)).toHaveText(/JAJoel Avery/);
 
-    await expect(page.getByTestId('themes').getByRole('listitem')).toHaveText([
+    await expect(page.getByTestId('themes').getByRole('link')).toHaveText([
       'lighthouse',
       'coming of age',
     ]);
@@ -52,7 +52,7 @@ test.describe('cast, crew and themes', () => {
   test('titles without credits or themes show neither section', async ({ page }) => {
     await mockTrpc(page, {
       ...defaultHandlers,
-      'movies.getById': () => ({ ...fixtureMovie, credits: null, keywords: [] }),
+      'movies.getById': () => ({ ...fixtureMovie, credits: null, themes: [] }),
     });
     await page.goto('/movie/1001');
     await expect(page.getByTestId('movie-title')).toHaveText('Harbor Lights');

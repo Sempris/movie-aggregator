@@ -1,11 +1,17 @@
-import type { BrowseSort, MovieDiscoverDto } from '@ratemix/shared';
+import type { BrowseSort, MovieDiscoverDto, PersonRoleFilter } from '@ratemix/shared';
 import { computed, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
-import { describeError, trpc } from '@/lib/trpc';
+import { describeError, isTrpcError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
 
 export interface DiscoverFilter {
   genre?: string;
   decade?: number;
+  /** TMDB keyword ID (a theme). */
+  keyword?: number;
+  /** TMDB person ID. */
+  person?: number;
+  /** With `person`: a role slug ("directing") or "all"; omitted = their main department. */
+  role?: PersonRoleFilter;
   sort: BrowseSort;
 }
 
@@ -23,6 +29,10 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
   const status = ref<'loading' | 'ready' | 'error'>('loading');
   const loadingMore = ref(false);
   const error = ref<string | null>(null);
+  /** TMDB doesn't know the theme or person in the filter. */
+  const notFound = ref(false);
+  const theme = ref<MovieDiscoverDto['theme']>(null);
+  const person = ref<MovieDiscoverDto['person']>(null);
   let latest = 0;
 
   // While cards wait for sources to be fetched, check back every few seconds (like a movie page)
@@ -77,12 +87,17 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
       totalPages.value = response.totalPages;
       totalResults.value = response.totalResults;
       origin.value = response.origin;
+      theme.value = response.theme;
+      person.value = response.person;
       status.value = 'ready';
       schedulePoll();
     } catch (caught) {
       if (requestId !== latest) return;
       error.value = describeError(caught, 'This list could not be loaded.');
-      if (next === 1) status.value = 'error';
+      if (next === 1) {
+        status.value = 'error';
+        notFound.value = isTrpcError(caught) && caught.data?.code === 'NOT_FOUND';
+      }
     } finally {
       if (requestId === latest) loadingMore.value = false;
     }
@@ -93,6 +108,9 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
     () => {
       clearTimeout(pollTimer);
       polls = 0;
+      notFound.value = false;
+      theme.value = null;
+      person.value = null;
       ids.value = [];
       page.value = 0;
       void fetchPage(1);
@@ -111,6 +129,9 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
     hasMore,
     totalResults,
     origin,
+    notFound,
+    theme,
+    person,
     reload: () => fetchPage(1),
     loadMore: () => fetchPage(page.value + 1),
   };

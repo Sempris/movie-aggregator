@@ -32,8 +32,8 @@ model Movie {
   trailerName      String?   @map("trailer_name")
   /// Key crew and top cast (see src/catalog/credits.ts); null until TMDB details include credits.
   credits          Json?
-  /// TMDB keywords shown as themes on the movie page.
-  keywords         String[]  @default([])
+  /// TMDB keywords shown as themes ([{ id, name }]); null until TMDB details include them.
+  themes           Json?
   /// Set once full TMDB details (including imdb_id) have been stored.
   detailsFetchedAt DateTime? @map("details_fetched_at")
   /// Throttled "someone opened this title" marker; scheduled refreshes focus on viewed titles.

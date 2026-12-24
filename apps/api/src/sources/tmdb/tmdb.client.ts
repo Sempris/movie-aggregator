@@ -3,9 +3,10 @@ import { PermanentProviderError, RateLimitedError, UpstreamError } from '../../c
 import { type FetchFn, USER_AGENT, parseRetryAfterMs, requestJson } from '../../common/http';
 import {
   MAX_CAST,
-  MAX_KEYWORDS,
+  MAX_THEMES,
   type StoredCredits,
   type StoredPerson,
+  type StoredTheme,
   type StoredWriter,
 } from '../../catalog/credits';
 import type { MovieMetadataPatch, NormalizedRating } from '../adapter.types';
@@ -71,8 +72,23 @@ export interface TmdbPage<T> {
   total_results: number;
 }
 
+export interface TmdbPerson {
+  id: number;
+  name: string;
+  known_for_department?: string | null;
+  profile_path?: string | null;
+}
+
+/** A movie in a person's filmography: a summary plus their role in it. */
+export interface TmdbPersonMovieCredit extends TmdbMovieSummary {
+  character?: string | null;
+  job?: string;
+  department?: string;
+}
+
 export interface TmdbDiscoverParams {
   genreId?: number;
+  keywordId?: number;
   /** Inclusive YYYY-MM-DD bounds on the primary release date. */
   releasedAfter?: string;
   releasedBefore: string;
@@ -173,13 +189,17 @@ export function creditsFromTmdb(credits: NonNullable<TmdbMovieDetails['credits']
   };
 }
 
-export function keywordsFromTmdb(keywords: NonNullable<TmdbMovieDetails['keywords']>): string[] {
-  const names = (keywords.keywords ?? []).map((keyword) => keyword.name.trim()).filter(Boolean);
-  return [...new Set(names)].slice(0, MAX_KEYWORDS);
+export function themesFromTmdb(keywords: NonNullable<TmdbMovieDetails['keywords']>): StoredTheme[] {
+  const themes = (keywords.keywords ?? [])
+    .map((keyword) => ({ id: keyword.id, name: keyword.name.trim() }))
+    .filter((theme) => theme.name);
+  return uniquePeople(themes, MAX_THEMES);
 }
 
 /** Fields present in list/search payloads. Never overwrites detail-only fields. */
-export function metadataFromSummary(movie: TmdbMovieSummary): Omit<MovieMetadataPatch, 'credits'> {
+export function metadataFromSummary(
+  movie: TmdbMovieSummary,
+): Omit<MovieMetadataPatch, 'credits' | 'themes'> {
   const release = parseReleaseDate(movie.release_date);
   return {
     title: movie.title,
@@ -202,7 +222,7 @@ export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch
     // Only details carry videos; a refresh that finds none clears a trailer TMDB has removed.
     ...trailerFields(movie),
     ...(movie.credits ? { credits: creditsFromTmdb(movie.credits) } : {}),
-    ...(movie.keywords ? { keywords: keywordsFromTmdb(movie.keywords) } : {}),
+    ...(movie.keywords ? { themes: themesFromTmdb(movie.keywords) } : {}),
   };
 }
 
@@ -272,9 +292,31 @@ export class TmdbClient {
       'primary_release_date.lte': params.releasedBefore,
     };
     if (params.genreId) query['with_genres'] = String(params.genreId);
+    if (params.keywordId) query['with_keywords'] = String(params.keywordId);
     if (params.releasedAfter) query['primary_release_date.gte'] = params.releasedAfter;
     const body = await this.get<TmdbPage<TmdbMovieSummary>>('/discover/movie', query);
     return body ?? { page: params.page, results: [], total_pages: 0, total_results: 0 };
+  }
+
+  /** A keyword's name ("superhero"); null when TMDB doesn't know the ID. */
+  getKeyword(keywordId: number): Promise<{ id: number; name: string } | null> {
+    return this.get<{ id: number; name: string }>(`/keyword/${keywordId}`, {});
+  }
+
+  /** Returns null when TMDB doesn't know the person. */
+  getPerson(personId: number): Promise<TmdbPerson | null> {
+    return this.get<TmdbPerson>(`/person/${personId}`, { language: 'en-US' });
+  }
+
+  /** Every movie the person acted in (cast) or worked on (crew, one entry per job). */
+  async getPersonMovieCredits(
+    personId: number,
+  ): Promise<{ cast: TmdbPersonMovieCredit[]; crew: TmdbPersonMovieCredit[] } | null> {
+    const body = await this.get<{ cast?: TmdbPersonMovieCredit[]; crew?: TmdbPersonMovieCredit[] }>(
+      `/person/${personId}/movie_credits`,
+      { language: 'en-US' },
+    );
+    return body ? { cast: body.cast ?? [], crew: body.crew ?? [] } : null;
   }
 
   async trending(window: 'day' | 'week' = 'day'): Promise<TmdbMovieSummary[]> {

@@ -106,7 +106,7 @@ export function toDetailDto(
     },
     trailer: toTrailerDto(movie.trailerKey, movie.trailerName),
     credits: toCreditsDto(movie.credits),
-    keywords: movie.keywords ?? [],
+    themes: (movie.themes ?? []).map((theme) => ({ tmdbId: theme.id, name: theme.name })),
   };
 }
 

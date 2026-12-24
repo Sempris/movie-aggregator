@@ -87,7 +87,7 @@ const facts = computed(() => {
           </p>
 
           <MovieCredits v-if="movie?.credits" :credits="movie.credits" />
-          <MovieThemes v-if="movie?.keywords.length" :keywords="movie.keywords" />
+          <MovieThemes v-if="movie?.themes.length" :themes="movie.themes" />
 
           <p v-if="shown?.ratingsPending" class="text-sm text-ink-2" role="status">
             Some sources are still being fetched. Scores fill in as they arrive.

@@ -26,8 +26,14 @@ export interface StoredCredits {
   cast: StoredCastMember[];
 }
 
+/** A TMDB keyword shown as a theme tag; the ID opens the list of movies with that theme. */
+export interface StoredTheme {
+  id: number;
+  name: string;
+}
+
 export const MAX_CAST = 10;
-export const MAX_KEYWORDS = 12;
+export const MAX_THEMES = 12;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,4 +68,10 @@ export function parseStoredCredits(value: unknown): StoredCredits | null {
       profilePath: str(entry['profilePath']),
     })).slice(0, MAX_CAST),
   };
+}
+
+/** Reads movies.themes defensively; null means "not fetched yet". */
+export function parseStoredThemes(value: unknown): StoredTheme[] | null {
+  if (!Array.isArray(value)) return null;
+  return people<StoredTheme>(value, () => ({})).slice(0, MAX_THEMES);
 }

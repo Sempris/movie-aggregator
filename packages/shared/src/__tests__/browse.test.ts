@@ -7,6 +7,7 @@ import {
   discoverMoviesInput,
   findGenre,
   isDecade,
+  slugify,
 } from '../browse';
 
 describe('browse definitions', () => {
@@ -52,5 +53,29 @@ describe('browse definitions', () => {
       true,
     );
     expect(discoverMoviesInput.safeParse({ page: 51 }).success).toBe(false);
+  });
+});
+
+describe('slugify', () => {
+  it('makes readable URL segments', () => {
+    expect(slugify('Brad Pitt')).toBe('brad-pitt');
+    expect(slugify('Penélope Cruz')).toBe('penelope-cruz');
+    expect(slugify('based on novel or book')).toBe('based-on-novel-or-book');
+    expect(slugify('  Ça & ça!  ')).toBe('ca-ca');
+    expect(slugify('東京')).toBe('movies');
+  });
+
+  it('accepts theme and person IDs in browse input', () => {
+    expect(discoverMoviesInput.parse({ keyword: 9715 })).toMatchObject({
+      keyword: 9715,
+      sort: 'top',
+    });
+    expect(discoverMoviesInput.parse({ person: 287, sort: 'popular' })).toMatchObject({
+      person: 287,
+    });
+    expect(discoverMoviesInput.safeParse({ keyword: -1 }).success).toBe(false);
+    expect(discoverMoviesInput.parse({ person: 7467, role: 'directing' }).role).toBe('directing');
+    expect(discoverMoviesInput.parse({ person: 7467, role: 'all' }).role).toBe('all');
+    expect(discoverMoviesInput.safeParse({ person: 7467, role: 'thanks' }).success).toBe(false);
   });
 });

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toCreditsDto } from '../movies/movie-mapper';
-import {
-  creditsFromTmdb,
-  keywordsFromTmdb,
-  metadataFromDetails,
-} from '../sources/tmdb/tmdb.client';
-import { MAX_CAST, parseStoredCredits } from './credits';
+import { creditsFromTmdb, metadataFromDetails, themesFromTmdb } from '../sources/tmdb/tmdb.client';
+import { MAX_CAST, parseStoredCredits, parseStoredThemes } from './credits';
 
 const tmdbCredits = {
   cast: [
@@ -48,22 +44,25 @@ describe('credits from TMDB', () => {
     ]);
   });
 
-  it('keeps up to 12 distinct themes', () => {
-    const names = [
-      'dual identity',
-      'insomnia',
-      'dual identity',
-      ...Array.from({ length: 20 }, (_, i) => `k${i}`),
+  it('keeps up to 12 distinct themes with their TMDB IDs', () => {
+    const keywords = [
+      { id: 851, name: 'dual identity' },
+      { id: 1, name: ' insomnia ' },
+      { id: 851, name: 'dual identity' },
+      ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, name: `k${i}` })),
     ];
-    const keywords = keywordsFromTmdb({ keywords: names.map((name, id) => ({ id, name })) });
-    expect(keywords.slice(0, 2)).toEqual(['dual identity', 'insomnia']);
-    expect(keywords).toHaveLength(12);
+    const themes = themesFromTmdb({ keywords });
+    expect(themes.slice(0, 2)).toEqual([
+      { id: 851, name: 'dual identity' },
+      { id: 1, name: 'insomnia' },
+    ]);
+    expect(themes).toHaveLength(12);
   });
 
   it('only sets credits and themes when the details include them', () => {
     const base = { id: 550, title: 'Fight Club' };
     expect(metadataFromDetails(base)).not.toHaveProperty('credits');
-    expect(metadataFromDetails(base)).not.toHaveProperty('keywords');
+    expect(metadataFromDetails(base)).not.toHaveProperty('themes');
     const full = metadataFromDetails({
       ...base,
       credits: { cast: [], crew: [] },
@@ -76,7 +75,7 @@ describe('credits from TMDB', () => {
       cinematography: [],
       cast: [],
     });
-    expect(full.keywords).toEqual([]);
+    expect(full.themes).toEqual([]);
   });
 });
 
@@ -97,6 +96,14 @@ describe('stored credits', () => {
       cinematography: [],
       cast: [{ id: 3, name: 'D', character: null, profilePath: '/d.jpg' }],
     });
+  });
+
+  it('reads stored themes and treats anything else as not fetched', () => {
+    expect(parseStoredThemes(null)).toBeNull();
+    expect(parseStoredThemes({})).toBeNull();
+    expect(parseStoredThemes([{ id: 9715, name: 'superhero' }, { name: 'no id' }])).toEqual([
+      { id: 9715, name: 'superhero' },
+    ]);
   });
 
   it('builds TMDB person links and photo URLs for the page', () => {

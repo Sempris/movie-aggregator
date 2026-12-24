@@ -216,7 +216,10 @@ export const fixtureMovie: MovieDetailDto = {
       },
     ],
   },
-  keywords: ['lighthouse', 'coming of age'],
+  themes: [
+    { tmdbId: 501, name: 'lighthouse' },
+    { tmdbId: 502, name: 'coming of age' },
+  ],
 };
 
 export const defaultHandlers: Record<string, Handler> = {
@@ -232,6 +235,8 @@ export const defaultHandlers: Record<string, Handler> = {
   'movies.discover': (input) => ({
     genre: (input as { genre?: string }).genre ?? null,
     decade: (input as { decade?: number }).decade ?? null,
+    theme: null,
+    person: null,
     sort: (input as { sort?: string }).sort ?? 'top',
     page: (input as { page?: number }).page ?? 1,
     totalPages: 1,

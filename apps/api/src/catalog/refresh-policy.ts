@@ -53,7 +53,7 @@ export function selectDueForRefresh(
 }
 
 type SyncView = Pick<CachedMovie, 'imdbId' | 'detailsFetchedAt' | 'syncs'> &
-  Partial<Pick<CachedMovie, 'credits'>>;
+  Partial<Pick<CachedMovie, 'credits' | 'themes'>>;
 
 /** Titles stored before credits existed refetch TMDB details once, at most this often. */
 const CREDITS_BACKFILL_RETRY_MS = HOUR_MS;
@@ -90,7 +90,11 @@ export function providersNeedingFetch(
       }
       case 'ok':
         // Details fetched before cast, crew and themes were stored: fetch them once more.
-        if (provider === 'tmdb' && movie.detailsFetchedAt !== null && !movie.credits) {
+        if (
+          provider === 'tmdb' &&
+          movie.detailsFetchedAt !== null &&
+          (!movie.credits || !movie.themes)
+        ) {
           return olderThan(sync.lastAttemptAt, CREDITS_BACKFILL_RETRY_MS);
         }
         return provider === 'tmdb' && movie.detailsFetchedAt === null;
