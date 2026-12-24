@@ -52,7 +52,11 @@ export function selectDueForRefresh(
   });
 }
 
-type SyncView = Pick<CachedMovie, 'imdbId' | 'detailsFetchedAt' | 'syncs'>;
+type SyncView = Pick<CachedMovie, 'imdbId' | 'detailsFetchedAt' | 'syncs'> &
+  Partial<Pick<CachedMovie, 'credits' | 'themes'>>;
+
+/** Titles stored before credits existed refetch TMDB details once, at most this often. */
+const CREDITS_BACKFILL_RETRY_MS = HOUR_MS;
 
 /**
  * Decides which providers a title needs on demand (someone is looking at it).
@@ -84,8 +88,17 @@ export function providersNeedingFetch(
             Date.parse(sync.lastAttemptAt) < Date.parse(movie.detailsFetchedAt));
         return unblocked || olderThan(sync.lastAttemptAt, SKIPPED_RETRY_MS);
       }
-      case 'deferred':
       case 'ok':
+        // Details fetched before cast, crew and themes were stored: fetch them once more.
+        if (
+          provider === 'tmdb' &&
+          movie.detailsFetchedAt !== null &&
+          (!movie.credits || !movie.themes)
+        ) {
+          return olderThan(sync.lastAttemptAt, CREDITS_BACKFILL_RETRY_MS);
+        }
+        return provider === 'tmdb' && movie.detailsFetchedAt === null;
+      case 'deferred':
       case 'not_found':
         return provider === 'tmdb' && movie.detailsFetchedAt === null && sync.status !== 'deferred';
     }

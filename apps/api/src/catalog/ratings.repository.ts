@@ -211,6 +211,26 @@ export class RatingsRepository {
     `;
   }
 
+  /**
+   * Titles whose TMDB details were stored before cast, crew and themes were (credits or themes NULL),
+   * most relevant first: recently viewed, then popular. Skips titles TMDB was asked about since
+   * `attemptCutoff`, or that TMDB doesn't know, so nothing is fetched in a loop.
+   */
+  async findMissingCredits(attemptCutoff: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT m.id
+      FROM movies m
+      LEFT JOIN movie_provider_sync s ON s.movie_id = m.id AND s.provider = 'tmdb'
+      WHERE (m.credits IS NULL OR m.themes IS NULL)
+        AND m.details_fetched_at IS NOT NULL
+        AND (s.status IS NULL OR s.status = 'ok')
+        AND (s.last_attempt_at IS NULL OR s.last_attempt_at < ${attemptCutoff})
+      ORDER BY m.last_viewed_at DESC NULLS LAST, m.popularity DESC NULLS LAST
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => row.id);
+  }
+
   async replaceList(list: CatalogList, movieIds: readonly string[], now: Date): Promise<void> {
     const unique = [...new Set(movieIds)];
     await this.prisma.$transaction([
@@ -250,13 +270,26 @@ export class RatingsRepository {
     genreName?: string;
     fromYear?: number;
     toYear?: number;
+    keywordId?: number;
+    personId?: number;
     sort: 'top' | 'popular';
     page: number;
     pageSize: number;
   }): Promise<string[]> {
+    const person = filter.personId;
     const rows = await this.prisma.movie.findMany({
       where: {
         ...(filter.genreName ? { genres: { has: filter.genreName } } : {}),
+        ...(filter.keywordId !== undefined
+          ? { themes: { array_contains: [{ id: filter.keywordId }] } }
+          : {}),
+        ...(person !== undefined
+          ? {
+              OR: ['cast', 'directors', 'writers', 'music', 'cinematography'].map((role) => ({
+                credits: { path: [role], array_contains: [{ id: person }] },
+              })),
+            }
+          : {}),
         ...(filter.fromYear || filter.toYear
           ? { releaseYear: { gte: filter.fromYear, lte: filter.toYear } }
           : {}),
@@ -307,8 +340,10 @@ export class RatingsRepository {
     patch: MovieMetadataPatch,
     detailsFetchedAt: Date | null,
   ): Promise<void> {
-    const { imdbId, ...rest } = patch;
+    const { imdbId, credits, themes, ...rest } = patch;
     const update: Prisma.MovieUpdateInput = definedOnly(rest);
+    if (credits) update.credits = credits as unknown as Prisma.InputJsonValue;
+    if (themes) update.themes = themes as unknown as Prisma.InputJsonValue;
     if (detailsFetchedAt) update.detailsFetchedAt = detailsFetchedAt;
 
     if (imdbId) {

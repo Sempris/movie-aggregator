@@ -49,6 +49,35 @@ export interface MovieDetailDto extends MovieSummaryDto {
   links: { tmdb: string; imdb: string | null };
   /** The title's trailer on YouTube, or null when TMDB lists none. */
   trailer: TrailerDto | null;
+  /** Key crew and top cast; null until TMDB credits have been fetched for this title. */
+  credits: CreditsDto | null;
+  /** TMDB keywords ("themes"), e.g. "time travel"; each opens a list of movies with that theme. */
+  themes: ThemeDto[];
+}
+
+export interface PersonDto {
+  tmdbId: number;
+  name: string;
+  /** The person's page on TMDB. */
+  url: string;
+}
+
+export interface WriterDto extends PersonDto {
+  /** "Screenplay", "Novel", …; "Writer" for a plain writing credit. */
+  job: string;
+}
+
+export interface CastMemberDto extends PersonDto {
+  character: string | null;
+  photoUrl: string | null;
+}
+
+export interface CreditsDto {
+  directors: PersonDto[];
+  writers: WriterDto[];
+  music: PersonDto[];
+  cinematography: PersonDto[];
+  cast: CastMemberDto[];
 }
 
 export interface TrailerDto {
@@ -64,9 +93,33 @@ export interface MovieListDto {
   syncedAt: string | null;
 }
 
+export interface ThemeDto {
+  /** TMDB keyword ID. */
+  tmdbId: number;
+  name: string;
+}
+
+export interface BrowsePersonDto {
+  tmdbId: number;
+  name: string;
+  /** TMDB's main department for them: "Acting", "Directing", "Writing", "Sound" … */
+  knownFor: string | null;
+  photoUrl: string | null;
+  /** Their page on TMDB. */
+  url: string;
+  /** Kinds of work in their filmography, with how many released movies each. */
+  roles: Array<{ slug: string; label: string; count: number }>;
+  /** The role this list shows: a slug from `roles`, or "all". */
+  role: string;
+}
+
 export interface MovieDiscoverDto {
   genre: string | null;
   decade: number | null;
+  /** Set when browsing a theme (TMDB keyword). */
+  theme: ThemeDto | null;
+  /** Set when browsing a person's movies. */
+  person: BrowsePersonDto | null;
   sort: 'top' | 'popular';
   page: number;
   totalPages: number;

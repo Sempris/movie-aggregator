@@ -79,8 +79,63 @@ export function decadeTopMinVotes(start: number): number {
 export const BROWSE_SORTS = ['top', 'popular'] as const;
 export type BrowseSort = (typeof BROWSE_SORTS)[number];
 
+/** URL-friendly name: "Science Fiction" → "science-fiction", "Brad Pitt" → "brad-pitt". */
+export function slugify(name: string): string {
+  return (
+    name
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'movies'
+  );
+}
+
+/**
+ * The kinds of work a person's list can be narrowed to: TMDB's departments, cast work as "Acting".
+ * Movie pages link each credit to the matching role (a director to Directing, and so on).
+ */
+export const PERSON_ROLES = [
+  { slug: 'acting', department: 'Acting', label: 'Acting' },
+  { slug: 'directing', department: 'Directing', label: 'Directing' },
+  { slug: 'writing', department: 'Writing', label: 'Writing' },
+  { slug: 'production', department: 'Production', label: 'Production' },
+  { slug: 'sound', department: 'Sound', label: 'Music & sound' },
+  { slug: 'camera', department: 'Camera', label: 'Camera' },
+  { slug: 'editing', department: 'Editing', label: 'Editing' },
+  { slug: 'visual-effects', department: 'Visual Effects', label: 'Visual effects' },
+  { slug: 'art', department: 'Art', label: 'Art' },
+  { slug: 'costume-make-up', department: 'Costume & Make-Up', label: 'Costume & make-up' },
+  { slug: 'lighting', department: 'Lighting', label: 'Lighting' },
+  { slug: 'crew', department: 'Crew', label: 'Other crew' },
+] as const;
+
+export type PersonRoleSlug = (typeof PERSON_ROLES)[number]['slug'];
+/** A role, or every credit together. */
+export type PersonRoleFilter = PersonRoleSlug | 'all';
+
+export function isPersonRoleFilter(value: unknown): value is PersonRoleFilter {
+  return value === 'all' || PERSON_ROLES.some((role) => role.slug === value);
+}
+
+export function roleForDepartment(department: string | null | undefined) {
+  return PERSON_ROLES.find((role) => role.department === department) ?? null;
+}
+
 export const discoverMoviesInput = z.object({
   genre: z.enum(GENRE_SLUGS).optional(),
+  /** TMDB keyword ID: movies tagged with this theme. */
+  keyword: z.number().int().positive().optional(),
+  /** TMDB person ID: movies this person acted in or worked on. */
+  person: z.number().int().positive().optional(),
+  /** With `person`: one kind of work, or "all". Without it, the person's main department. */
+  role: z
+    .enum(['all' as const, ...PERSON_ROLES.map((role) => role.slug)] as [
+      PersonRoleFilter,
+      ...PersonRoleFilter[],
+    ])
+    .optional(),
   decade: z
     .number()
     .int()

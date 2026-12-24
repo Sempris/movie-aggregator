@@ -5,6 +5,9 @@ import { defaultHandlers, fixtureMovie, mockTrpc } from './trpc-mock';
 interface DiscoverInput {
   genre?: string;
   decade?: number;
+  keyword?: number;
+  person?: number;
+  role?: string;
   sort: string;
   page: number;
 }
@@ -17,10 +20,25 @@ async function mockBrowsing(page: Page) {
     'movies.discover': (raw) => {
       const input = raw as DiscoverInput;
       requests.push(input);
-      const label = input.genre ?? String(input.decade);
+      const label = input.genre ?? String(input.decade ?? input.keyword ?? input.person);
       return {
         genre: input.genre ?? null,
         decade: input.decade ?? null,
+        theme: input.keyword ? { tmdbId: input.keyword, name: 'lighthouse' } : null,
+        person: input.person
+          ? {
+              tmdbId: input.person,
+              name: 'Mara Quinn',
+              knownFor: 'Acting',
+              photoUrl: null,
+              url: `https://www.themoviedb.org/person/${input.person}`,
+              roles: [
+                { slug: 'acting', label: 'Acting', count: 40 },
+                { slug: 'directing', label: 'Directing', count: 3 },
+              ],
+              role: input.role ?? 'acting',
+            }
+          : null,
         sort: input.sort,
         page: input.page,
         totalPages: 3,
@@ -174,5 +192,76 @@ test.describe('browsing by genre and decade', () => {
     const settled = calls;
     await page.waitForTimeout(5000);
     expect(calls).toBe(settled);
+  });
+
+  test('a theme tag on a movie page opens the list of movies with that theme', async ({ page }) => {
+    const requests = await mockBrowsing(page);
+    await page.goto('/movie/1001');
+    await page.getByTestId('themes').getByRole('link', { name: 'lighthouse' }).click();
+    await expect(page).toHaveURL(/\/themes\/501\/lighthouse$/);
+    await expect(page.getByTestId('browse-title')).toHaveText('Lighthouse');
+    await expect(page.getByText('Theme', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('browse-grid').getByRole('listitem')).toHaveCount(20);
+    expect(requests.at(-1)).toEqual({ keyword: 501, sort: 'top', page: 1 });
+  });
+
+  test('an actor or crew name opens the list of their movies, in that role', async ({ page }) => {
+    const requests = await mockBrowsing(page);
+    await page.goto('/movie/1001');
+    await page
+      .getByTestId('cast')
+      .getByRole('link', { name: /Mara Quinn/ })
+      .click();
+    await expect(page).toHaveURL(/\/people\/9010\/mara-quinn\?role=acting$/);
+    await expect(page.getByTestId('browse-title')).toHaveText('Mara Quinn');
+    await expect(page.getByTestId('person-department')).toHaveText('Known for acting');
+    await expect(page.getByRole('link', { name: 'View on TMDB' })).toHaveAttribute(
+      'href',
+      'https://www.themoviedb.org/person/9010',
+    );
+    expect(requests.at(-1)).toEqual({ person: 9010, role: 'acting', sort: 'top', page: 1 });
+
+    const roles = page.getByTestId('person-roles');
+    await expect(roles.getByRole('button')).toHaveText([
+      'Acting (40)',
+      'Directing (3)',
+      'All roles',
+    ]);
+    await expect(roles.getByRole('button', { name: 'Acting (40)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await roles.getByRole('button', { name: 'All roles' }).click();
+    await expect
+      .poll(() => requests.at(-1))
+      .toEqual({ person: 9010, role: 'all', sort: 'top', page: 1 });
+
+    // A director's name opens their directing work; the sort toggle keeps the role.
+    await page.goto('/movie/1001');
+    await page.getByTestId('credits').getByRole('link', { name: 'Ada Reyes' }).click();
+    await expect(page).toHaveURL(/\/people\/9001\/ada-reyes\?role=directing$/);
+    await expect
+      .poll(() => requests.at(-1))
+      .toEqual({ person: 9001, role: 'directing', sort: 'top', page: 1 });
+    await page.getByRole('button', { name: 'Most popular' }).click();
+    await expect(page).toHaveURL(/role=directing&sort=popular$/);
+    await expect
+      .poll(() => requests.at(-1))
+      .toEqual({ person: 9001, role: 'directing', sort: 'popular', page: 1 });
+  });
+
+  test('an unknown role in the link falls back to the main department', async ({ page }) => {
+    const requests = await mockBrowsing(page);
+    await page.goto('/people/9010/mara-quinn?role=thanks');
+    await expect(page.getByTestId('browse-grid').getByRole('listitem')).toHaveCount(20);
+    expect(requests.at(-1)).toEqual({ person: 9010, sort: 'top', page: 1 });
+  });
+
+  test('a theme or person TMDB does not know shows a clear message', async ({ page }) => {
+    // With no handler the mock answers NOT_FOUND, as the API does for an unknown TMDB ID.
+    const { ['movies.discover']: _discover, ...handlers } = defaultHandlers;
+    await mockTrpc(page, handlers);
+    await page.goto('/people/999999999/nobody');
+    await expect(page.getByRole('heading', { name: "This list doesn't exist" })).toBeVisible();
   });
 });

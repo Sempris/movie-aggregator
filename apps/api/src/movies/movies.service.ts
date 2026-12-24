@@ -1,13 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  type BrowsePersonDto,
   type DiscoverMoviesInput,
+  type PersonRoleFilter,
   type MovieByTmdbIdInput,
   type MovieDetailDto,
   type MovieDiscoverDto,
   type MovieListDto,
   type MovieSearchDto,
   type SearchMoviesInput,
+  type ThemeDto,
   findGenre,
+  roleForDepartment,
 } from '@ratemix/shared';
 import { TRPCError } from '@trpc/server';
 import type { CachedMovie } from '../catalog/cached-movie';
@@ -20,9 +24,9 @@ import { RedisService } from '../core/redis.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { AdapterRegistry } from '../sources/adapter-registry';
 import { TmdbAdapter } from '../sources/tmdb/tmdb.adapter';
-import { TmdbClient } from '../sources/tmdb/tmdb.client';
+import { TmdbClient, type TmdbPersonMovieCredit, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
 import type { MoviesApi, Viewer } from '../trpc/deps';
-import { discoverParams } from './discover-params';
+import { discoverParams, personRoles, rankPersonMovies } from './discover-params';
 import { toDetailDto, toSummaryDto } from './movie-mapper';
 
 const SEARCH_CACHE_SECONDS = 6 * 3600;
@@ -40,6 +44,10 @@ interface CachedDiscover extends CachedSearch {
 
 /** TMDB serves at most 500 pages; nobody pages that far, and capping keeps cache keys bounded. */
 const MAX_PAGES = 50;
+/** Theme and person names rarely change. */
+const LOOKUP_CACHE_SECONDS = 7 * 24 * 3600;
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 @Injectable()
 export class MoviesService implements MoviesApi {
@@ -109,17 +117,32 @@ export class MoviesService implements MoviesApi {
   async discover(input: DiscoverMoviesInput, _viewer: Viewer): Promise<MovieDiscoverDto> {
     const now = new Date();
     const genre = findGenre(input.genre);
-    const definitions = await this.sources.definitions();
+    const [definitions, theme, person] = await Promise.all([
+      this.sources.definitions(),
+      input.keyword !== undefined ? this.themeInfo(input.keyword) : null,
+      input.person !== undefined ? this.personInfo(input.person) : null,
+    ]);
     const base = {
       genre: genre?.slug ?? null,
       decade: input.decade ?? null,
+      theme,
+      person,
       sort: input.sort,
       page: input.page,
     };
 
     if (this.tmdb.isConfigured()) {
       try {
-        const found = await this.discoverTmdb(input, now);
+        let found: CachedDiscover;
+        if (input.person !== undefined) {
+          const personList = await this.personMovies(input, person?.knownFor ?? null, now);
+          found = personList;
+          if (base.person) {
+            base.person = { ...base.person, roles: personList.roles, role: personList.role };
+          }
+        } else {
+          found = await this.discoverTmdb(input, now);
+        }
         let movies = await this.cache.getMany(found.movieIds);
         const ordered = found.movieIds.flatMap((id) => (movies.has(id) ? [movies.get(id)!] : []));
         // Unlike search (a few likely hits), every card on a browse page shows its sources, so all
@@ -151,6 +174,8 @@ export class MoviesService implements MoviesApi {
       genreName: genre?.name,
       fromYear: input.decade,
       toYear: input.decade !== undefined ? input.decade + 9 : undefined,
+      keywordId: input.keyword,
+      personId: input.person,
       sort: input.sort,
       page: input.page,
       pageSize,
@@ -299,12 +324,104 @@ export class MoviesService implements MoviesApi {
     return result;
   }
 
+  /**
+   * A theme's name, cached for a week. Unknown IDs are a 404; when TMDB can't be reached the list
+   * still loads, just without the name.
+   */
+  private async themeInfo(keywordId: number): Promise<ThemeDto | null> {
+    const keyword = await this.cachedLookup(`theme:tmdb:v1:${keywordId}`, () =>
+      this.tmdb.getKeyword(keywordId),
+    );
+    return keyword ? { tmdbId: keyword.id, name: keyword.name } : null;
+  }
+
+  private async personInfo(personId: number): Promise<BrowsePersonDto | null> {
+    const person = await this.cachedLookup(`person:tmdb:v1:${personId}`, () =>
+      this.tmdb.getPerson(personId),
+    );
+    return person
+      ? {
+          tmdbId: person.id,
+          name: person.name,
+          knownFor: person.known_for_department ?? null,
+          photoUrl: tmdbImageUrl(person.profile_path, 'w185'),
+          url: `https://www.themoviedb.org/person/${person.id}`,
+          // Filled in from their filmography when TMDB is reachable.
+          roles: [],
+          role: 'all',
+        }
+      : null;
+  }
+
+  private async cachedLookup<T>(key: string, fetch: () => Promise<T | null>): Promise<T | null> {
+    const cached = await this.redis.client.get(key).catch(() => null);
+    if (cached) return JSON.parse(cached) as T;
+    if (!this.tmdb.isConfigured()) return null;
+    let value: T | null;
+    try {
+      value = await fetch();
+    } catch (error) {
+      this.logger.warn({ key, err: errorMessage(error) }, 'TMDB lookup failed');
+      return null;
+    }
+    if (!value) throw new TRPCError({ code: 'NOT_FOUND', message: 'TMDB has no such entry' });
+    await this.redis.client
+      .set(key, JSON.stringify(value), 'EX', LOOKUP_CACHE_SECONDS)
+      .catch(() => undefined);
+    return value;
+  }
+
+  /**
+   * A person's movies from their TMDB filmography (cast and real crew work; "Thanks" credits are
+   * left out), ranked and paged here. The filmography is cached; only the page shown is stored.
+   */
+  private async personMovies(
+    input: DiscoverMoviesInput,
+    knownFor: string | null,
+    now: Date,
+  ): Promise<CachedDiscover & { roles: BrowsePersonDto['roles']; role: PersonRoleFilter }> {
+    const personId = input.person!;
+    const { sort, page } = input;
+    const key = `person-movies:tmdb:v1:${personId}:${isoDay(now)}`;
+    const cached = await this.redis.client.get(key).catch(() => null);
+    let credits: { cast: TmdbPersonMovieCredit[]; crew: TmdbPersonMovieCredit[] };
+    if (cached) {
+      credits = JSON.parse(cached) as typeof credits;
+    } else {
+      const fetched = await this.tmdb.getPersonMovieCredits(personId);
+      if (!fetched) throw new TRPCError({ code: 'NOT_FOUND', message: 'TMDB has no such person' });
+      credits = fetched;
+      await this.redis.client
+        .set(key, JSON.stringify(credits), 'EX', SEARCH_CACHE_SECONDS)
+        .catch(() => undefined);
+    }
+    const roles = personRoles(credits, now);
+    // No role asked for: the department TMDB says they're known for, if they have work in it.
+    const preferred = roleForDepartment(knownFor)?.slug;
+    const role =
+      (input.role as PersonRoleFilter | undefined) ??
+      (preferred && roles.some((entry) => entry.slug === preferred) ? preferred : 'all');
+    const ranked = rankPersonMovies(credits, sort, now, role);
+    const pageSize = 20;
+    const slice = ranked.slice((page - 1) * pageSize, page * pageSize);
+    const movieIds = await this.repository.upsertFromTmdbSummaries(slice, now);
+    await this.cache.invalidate(movieIds);
+    return {
+      totalPages: Math.min(Math.ceil(ranked.length / pageSize), MAX_PAGES),
+      totalResults: ranked.length,
+      movieIds,
+      roles,
+      role,
+    };
+  }
+
   private async discoverTmdb(input: DiscoverMoviesInput, now: Date): Promise<CachedDiscover> {
     const params = discoverParams(input, now);
     const key = [
-      'discover:tmdb:v1',
+      'discover:tmdb:v2',
       input.genre ?? '-',
       input.decade ?? '-',
+      input.keyword ?? '-',
       input.sort,
       input.page,
       params.releasedBefore,

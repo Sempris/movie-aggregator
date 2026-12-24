@@ -69,6 +69,8 @@ describe('on-demand fetch decisions', () => {
     const movie = {
       imdbId: 'tt1',
       detailsFetchedAt: hoursAgo(1).toISOString(),
+      credits: { directors: [], writers: [], music: [], cinematography: [], cast: [] },
+      themes: [],
       syncs: [
         {
           provider: 'tmdb' as const,
@@ -135,5 +137,48 @@ describe('on-demand fetch decisions', () => {
       'omdb',
       'trakt',
     ]);
+  });
+});
+
+describe('credits backfill', () => {
+  const tmdbOk = (lastAttemptAt: Date) => ({
+    provider: 'tmdb' as const,
+    status: 'ok' as const,
+    queuedAt: null,
+    lastAttemptAt: lastAttemptAt.toISOString(),
+    lastSuccessAt: lastAttemptAt.toISOString(),
+    lastError: null,
+  });
+  const movie = (
+    credits: CachedMovie['credits'],
+    lastAttemptAt: Date,
+    status = 'ok',
+    themes: CachedMovie['themes'] = [],
+  ) => ({
+    imdbId: 'tt0137523',
+    detailsFetchedAt: hoursAgo(48).toISOString(),
+    credits,
+    themes,
+    syncs: [{ ...tmdbOk(lastAttemptAt), status } as CachedMovie['syncs'][number]],
+  });
+  const empty = { directors: [], writers: [], music: [], cinematography: [], cast: [] };
+
+  it('refetches TMDB details once for titles stored before credits existed', () => {
+    expect(providersNeedingFetch(movie(undefined, hoursAgo(48)), ['tmdb'], now)).toEqual(['tmdb']);
+    expect(providersNeedingFetch(movie(null, hoursAgo(48)), ['tmdb'], now)).toEqual(['tmdb']);
+    // Credits stored, but themes from before they kept their IDs.
+    expect(providersNeedingFetch(movie(empty, hoursAgo(48), 'ok', null), ['tmdb'], now)).toEqual([
+      'tmdb',
+    ]);
+  });
+
+  it('not when credits are stored (even empty), tried in the last hour, or TMDB lacks the title', () => {
+    expect(providersNeedingFetch(movie(empty, hoursAgo(48)), ['tmdb'], now)).toEqual([]);
+    expect(
+      providersNeedingFetch(movie(undefined, new Date(now.getTime() - 10 * 60_000)), ['tmdb'], now),
+    ).toEqual([]);
+    expect(
+      providersNeedingFetch(movie(undefined, hoursAgo(48), 'not_found'), ['tmdb'], now),
+    ).toEqual([]);
   });
 });
