@@ -5,9 +5,11 @@
  */
 import type {
   AuthSessionDto,
+  DiscoverMoviesInput,
   LoginInput,
   MovieByTmdbIdInput,
   MovieDetailDto,
+  MovieDiscoverDto,
   MovieListDto,
   MovieSearchDto,
   OAuthProviderId,
@@ -38,6 +40,8 @@ export interface IssuedSession {
 
 export interface MoviesApi {
   search(input: SearchMoviesInput, viewer: Viewer): Promise<MovieSearchDto>;
+  /** TMDB's catalog filtered by genre and/or decade, top rated or most popular first. */
+  discover(input: DiscoverMoviesInput, viewer: Viewer): Promise<MovieDiscoverDto>;
   getById(input: MovieByTmdbIdInput, viewer: Viewer): Promise<MovieDetailDto>;
   trending(): Promise<MovieListDto>;
   popular(): Promise<MovieListDto>;

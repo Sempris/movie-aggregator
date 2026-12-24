@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MovieSummaryDto } from '@ratemix/shared';
-import { useResizeObserver } from '@vueuse/core';
-import { nextTick, ref, useId, watch } from 'vue';
-import { useReducedMotion } from '@/composables/useReducedMotion';
+import type { RouteLocationRaw } from 'vue-router';
+import { useId, watch } from 'vue';
+import { useScrollArrows } from '@/composables/useScrollArrows';
 import MovieCard from './MovieCard.vue';
 
 const props = defineProps<{
@@ -10,62 +10,39 @@ const props = defineProps<{
   movies: MovieSummaryDto[];
   status: 'loading' | 'ready' | 'error';
   error?: string | null;
+  /** Optional "See all" link next to the heading. */
+  moreTo?: RouteLocationRaw;
 }>();
 defineEmits<{ retry: [] }>();
 
-// Scroll positions can be fractional on scaled displays; treat this close to an edge as at the edge.
-const EDGE_TOLERANCE_PX = 2;
-
 const trackId = useId();
-const track = ref<HTMLUListElement | null>(null);
-const leftButton = ref<HTMLButtonElement | null>(null);
-const rightButton = ref<HTMLButtonElement | null>(null);
-const canScrollLeft = ref(false);
-const canScrollRight = ref(false);
-const reducedMotion = useReducedMotion();
+const { track, leftButton, rightButton, canScrollLeft, canScrollRight, update, scrollPage } =
+  useScrollArrows();
 
 // Centred on the posters: cards are w-36 (poster 216px tall), w-40 from sm (240px).
 const arrowClass =
   'absolute top-[108px] z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-seam bg-strip/95 text-ink shadow-lg hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:top-[120px]';
 
-async function updateArrows() {
-  const el = track.value;
-  const focused = document.activeElement;
-  const leftHadFocus = focused !== null && focused === leftButton.value;
-  const rightHadFocus = focused !== null && focused === rightButton.value;
-
-  canScrollLeft.value = !!el && el.scrollLeft > EDGE_TOLERANCE_PX;
-  canScrollRight.value =
-    !!el && el.scrollLeft + el.clientWidth < el.scrollWidth - EDGE_TOLERANCE_PX;
-
-  // A focused arrow that disappears would drop keyboard focus to the page; hand it to the other one.
-  if ((leftHadFocus && !canScrollLeft.value) || (rightHadFocus && !canScrollRight.value)) {
-    await nextTick();
-    (leftHadFocus ? rightButton : leftButton).value?.focus();
-  }
-}
-
-function scrollPage(direction: -1 | 1) {
-  const el = track.value;
-  if (!el) return;
-  // Most of a screen, so the edge card stays in view; scroll snapping then aligns the next card.
-  el.scrollBy({
-    left: direction * Math.max(el.clientWidth * 0.8, 160),
-    behavior: reducedMotion.value ? 'auto' : 'smooth',
-  });
-}
-
-useResizeObserver(track, () => void updateArrows());
 watch(
   () => [props.movies, props.status],
-  () => void updateArrows(),
+  () => void update(),
   { flush: 'post', immediate: true },
 );
 </script>
 
 <template>
   <section class="flex flex-col gap-4" :aria-label="title">
-    <h2 class="display-condensed text-2xl">{{ title }}</h2>
+    <div class="flex items-baseline justify-between gap-4">
+      <h2 class="display-condensed text-2xl">{{ title }}</h2>
+      <RouterLink
+        v-if="moreTo"
+        :to="moreTo"
+        class="shrink-0 text-sm font-semibold underline underline-offset-4"
+        data-testid="rail-more"
+      >
+        See all<span class="sr-only"> {{ title }}</span>
+      </RouterLink>
+    </div>
     <p v-if="status === 'error'" class="text-sm text-alert">
       {{ error }}
       <button
@@ -82,7 +59,7 @@ watch(
         ref="track"
         data-testid="rail-track"
         class="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden [&>li]:w-36 [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-40"
-        @scroll.passive="updateArrows"
+        @scroll.passive="update"
       >
         <template v-if="status === 'loading'">
           <li v-for="index in 8" :key="index" aria-hidden="true">

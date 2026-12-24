@@ -47,6 +47,16 @@ export interface TmdbPage<T> {
   total_results: number;
 }
 
+export interface TmdbDiscoverParams {
+  genreId?: number;
+  /** Inclusive YYYY-MM-DD bounds on the primary release date. */
+  releasedAfter?: string;
+  releasedBefore: string;
+  sort: 'top' | 'popular';
+  minVotes: number;
+  page: number;
+}
+
 export type TmdbImageSize = 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
 
 export function tmdbImageUrl(path: string | null | undefined, size: TmdbImageSize): string | null {
@@ -183,6 +193,23 @@ export class TmdbClient {
       include_video_language: 'en,null,de',
       language: 'en-US',
     });
+  }
+
+  /** /discover/movie: TMDB's whole catalog filtered by genre and release dates. */
+  async discover(params: TmdbDiscoverParams): Promise<TmdbPage<TmdbMovieSummary>> {
+    const query: Record<string, string> = {
+      include_adult: 'false',
+      include_video: 'false',
+      language: 'en-US',
+      page: String(params.page),
+      sort_by: params.sort === 'top' ? 'vote_average.desc' : 'popularity.desc',
+      'vote_count.gte': String(params.minVotes),
+      'primary_release_date.lte': params.releasedBefore,
+    };
+    if (params.genreId) query['with_genres'] = String(params.genreId);
+    if (params.releasedAfter) query['primary_release_date.gte'] = params.releasedAfter;
+    const body = await this.get<TmdbPage<TmdbMovieSummary>>('/discover/movie', query);
+    return body ?? { page: params.page, results: [], total_pages: 0, total_results: 0 };
   }
 
   async trending(window: 'day' | 'week' = 'day'): Promise<TmdbMovieSummary[]> {

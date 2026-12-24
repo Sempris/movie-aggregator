@@ -64,6 +64,18 @@ export interface MovieListDto {
   syncedAt: string | null;
 }
 
+export interface MovieDiscoverDto {
+  genre: string | null;
+  decade: number | null;
+  sort: 'top' | 'popular';
+  page: number;
+  totalPages: number;
+  totalResults: number;
+  results: MovieSummaryDto[];
+  /** 'tmdb' for TMDB's catalog, 'local' when falling back to already-ingested titles. */
+  origin: 'tmdb' | 'local';
+}
+
 export interface MovieSearchDto {
   query: string;
   results: MovieSummaryDto[];

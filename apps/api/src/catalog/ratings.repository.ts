@@ -245,6 +245,37 @@ export class RatingsRepository {
     return rows.map((row) => row.id);
   }
 
+  /** Browsing fallback over titles already in Postgres (when TMDB is unavailable). */
+  async discoverLocal(filter: {
+    genreName?: string;
+    fromYear?: number;
+    toYear?: number;
+    sort: 'top' | 'popular';
+    page: number;
+    pageSize: number;
+  }): Promise<string[]> {
+    const rows = await this.prisma.movie.findMany({
+      where: {
+        ...(filter.genreName ? { genres: { has: filter.genreName } } : {}),
+        ...(filter.fromYear || filter.toYear
+          ? { releaseYear: { gte: filter.fromYear, lte: filter.toYear } }
+          : {}),
+      },
+      orderBy:
+        filter.sort === 'top'
+          ? [
+              { ratings: { _count: 'desc' } },
+              { popularity: { sort: 'desc', nulls: 'last' } },
+              { title: 'asc' },
+            ]
+          : [{ popularity: { sort: 'desc', nulls: 'last' } }, { title: 'asc' }],
+      skip: (filter.page - 1) * filter.pageSize,
+      take: filter.pageSize,
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
   countMovies(): Promise<number> {
     return this.prisma.movie.count();
   }

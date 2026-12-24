@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import BrowseNav from '@/components/BrowseNav.vue';
 import BuyMeACoffeeButton from '@/components/BuyMeACoffeeButton.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 import { channelColor } from '@/lib/format';
@@ -107,5 +108,6 @@ const lamps = computed(() =>
         </RouterLink>
       </div>
     </div>
+    <BrowseNav />
   </header>
 </template>

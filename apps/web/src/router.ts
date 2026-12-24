@@ -11,6 +11,19 @@ export const router = createRouter({
       component: () => import('./views/MovieView.vue'),
       props: (route) => ({ tmdbId: Number(route.params['tmdbId']) }),
     },
+    {
+      path: '/genres/:slug',
+      name: 'genre',
+      component: () => import('./views/BrowseView.vue'),
+      props: (route) => ({ genre: String(route.params['slug']) }),
+    },
+    {
+      // /decades/1980s
+      path: '/decades/:decade(\\d{4}s)',
+      name: 'decade',
+      component: () => import('./views/BrowseView.vue'),
+      props: (route) => ({ decade: Number(String(route.params['decade']).slice(0, 4)) }),
+    },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
     { path: '/signin', name: 'signin', component: () => import('./views/SignInView.vue') },
     {
