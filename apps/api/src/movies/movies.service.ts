@@ -1,10 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type {
-  MovieByTmdbIdInput,
-  MovieDetailDto,
-  MovieListDto,
-  MovieSearchDto,
-  SearchMoviesInput,
+import {
+  type DiscoverMoviesInput,
+  type MovieByTmdbIdInput,
+  type MovieDetailDto,
+  type MovieDiscoverDto,
+  type MovieListDto,
+  type MovieSearchDto,
+  type SearchMoviesInput,
+  findGenre,
 } from '@ratemix/shared';
 import { TRPCError } from '@trpc/server';
 import type { CachedMovie } from '../catalog/cached-movie';
@@ -19,6 +22,7 @@ import { AdapterRegistry } from '../sources/adapter-registry';
 import { TmdbAdapter } from '../sources/tmdb/tmdb.adapter';
 import { TmdbClient } from '../sources/tmdb/tmdb.client';
 import type { MoviesApi, Viewer } from '../trpc/deps';
+import { discoverParams } from './discover-params';
 import { toDetailDto, toSummaryDto } from './movie-mapper';
 
 const SEARCH_CACHE_SECONDS = 6 * 3600;
@@ -29,6 +33,13 @@ interface CachedSearch {
   totalPages: number;
   movieIds: string[];
 }
+
+interface CachedDiscover extends CachedSearch {
+  totalResults: number;
+}
+
+/** TMDB serves at most 500 pages; nobody pages that far, and capping keeps cache keys bounded. */
+const MAX_PAGES = 50;
 
 @Injectable()
 export class MoviesService implements MoviesApi {
@@ -88,6 +99,65 @@ export class MoviesService implements MoviesApi {
         const movie = movies.get(id);
         return movie ? [toSummaryDto(movie, definitions, now)] : [];
       }),
+    };
+  }
+
+  /**
+   * Browsing by genre and/or decade through TMDB's discover endpoint (cached for a few hours),
+   * falling back to titles already in Postgres when TMDB is unavailable or not configured.
+   */
+  async discover(input: DiscoverMoviesInput, _viewer: Viewer): Promise<MovieDiscoverDto> {
+    const now = new Date();
+    const genre = findGenre(input.genre);
+    const definitions = await this.sources.definitions();
+    const base = {
+      genre: genre?.slug ?? null,
+      decade: input.decade ?? null,
+      sort: input.sort,
+      page: input.page,
+    };
+
+    if (this.tmdb.isConfigured()) {
+      try {
+        const found = await this.discoverTmdb(input, now);
+        const movies = await this.cache.getMany(found.movieIds);
+        const ordered = found.movieIds.flatMap((id) => (movies.has(id) ? [movies.get(id)!] : []));
+        void this.prefetch(ordered.slice(0, SEARCH_PREFETCH_COUNT), now);
+        return {
+          ...base,
+          totalPages: found.totalPages,
+          totalResults: found.totalResults,
+          origin: 'tmdb',
+          results: ordered.map((movie) => toSummaryDto(movie, definitions, now)),
+        };
+      } catch (error) {
+        this.logger.warn(
+          { err: errorMessage(error) },
+          'TMDB discover failed; browsing local catalog',
+        );
+      }
+    }
+
+    const pageSize = 20;
+    const ids = await this.repository.discoverLocal({
+      genreName: genre?.name,
+      fromYear: input.decade,
+      toYear: input.decade !== undefined ? input.decade + 9 : undefined,
+      sort: input.sort,
+      page: input.page,
+      pageSize,
+    });
+    const movies = await this.cache.getMany(ids);
+    const results = ids.flatMap((id) => {
+      const movie = movies.get(id);
+      return movie ? [toSummaryDto(movie, definitions, now)] : [];
+    });
+    return {
+      ...base,
+      totalPages: ids.length === pageSize ? input.page + 1 : input.page,
+      totalResults: (input.page - 1) * pageSize + results.length,
+      origin: 'local',
+      results,
     };
   }
 
@@ -211,7 +281,40 @@ export class MoviesService implements MoviesApi {
     const response = await this.tmdb.searchMovies(query, page);
     const movieIds = await this.repository.upsertFromTmdbSummaries(response.results, now);
     await this.cache.invalidate(movieIds);
-    const result: CachedSearch = { totalPages: Math.min(response.total_pages, 50), movieIds };
+    const result: CachedSearch = {
+      totalPages: Math.min(response.total_pages, MAX_PAGES),
+      movieIds,
+    };
+    await this.redis.client
+      .set(key, JSON.stringify(result), 'EX', SEARCH_CACHE_SECONDS)
+      .catch(() => undefined);
+    return result;
+  }
+
+  private async discoverTmdb(input: DiscoverMoviesInput, now: Date): Promise<CachedDiscover> {
+    const params = discoverParams(input, now);
+    const key = [
+      'discover:tmdb:v1',
+      input.genre ?? '-',
+      input.decade ?? '-',
+      input.sort,
+      input.page,
+      params.releasedBefore,
+    ].join(':');
+    const cached = await this.redis.client.get(key).catch(() => null);
+    if (cached) {
+      const parsed = JSON.parse(cached) as CachedDiscover;
+      const present = await this.cache.getMany(parsed.movieIds);
+      if (present.size === parsed.movieIds.length) return parsed;
+    }
+    const response = await this.tmdb.discover(params);
+    const movieIds = await this.repository.upsertFromTmdbSummaries(response.results, now);
+    await this.cache.invalidate(movieIds);
+    const result: CachedDiscover = {
+      totalPages: Math.min(response.total_pages, MAX_PAGES),
+      totalResults: response.total_results,
+      movieIds,
+    };
     await this.redis.client
       .set(key, JSON.stringify(result), 'EX', SEARCH_CACHE_SECONDS)
       .catch(() => undefined);

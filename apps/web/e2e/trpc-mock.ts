@@ -193,5 +193,15 @@ export const defaultHandlers: Record<string, Handler> = {
   'movies.getById': () => fixtureMovie,
   'movies.trending': () => ({ movies: [fixtureMovie], syncedAt: new Date().toISOString() }),
   'movies.popular': () => ({ movies: [], syncedAt: null }),
+  'movies.discover': (input) => ({
+    genre: (input as { genre?: string }).genre ?? null,
+    decade: (input as { decade?: number }).decade ?? null,
+    sort: (input as { sort?: string }).sort ?? 'top',
+    page: (input as { page?: number }).page ?? 1,
+    totalPages: 1,
+    totalResults: 0,
+    results: [],
+    origin: 'tmdb',
+  }),
   'auth.refresh': () => null,
 };

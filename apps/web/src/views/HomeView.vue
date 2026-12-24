@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { GENRES } from '@ratemix/shared';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import MixerConsole from '@/components/MixerConsole.vue';
 import MovieCard from '@/components/MovieCard.vue';
 import MovieRail from '@/components/MovieRail.vue';
+import { useDiscover } from '@/composables/useDiscover';
 import { useMovieList } from '@/composables/useMovieList';
 import { useMovieSearch } from '@/composables/useMovieSearch';
 import { useSystemStatus } from '@/composables/useSystemStatus';
@@ -15,6 +17,12 @@ const searching = computed(() => query.value.trim().length >= 2);
 const search = useMovieSearch(query);
 const trending = useMovieList('trending');
 const popular = useMovieList('popular');
+// A different genre on every visit to the home page.
+const randomGenre = GENRES[Math.floor(Math.random() * GENRES.length)]!;
+const genreTop = useDiscover({ genre: randomGenre.slug, sort: 'top' });
+const showGenreTop = computed(
+  () => genreTop.status.value !== 'ready' || genreTop.movies.value.length > 0,
+);
 const system = useSystemStatus();
 
 const featured = computed(
@@ -121,6 +129,15 @@ const catalogMissing = computed(
         :status="trending.status.value"
         :error="trending.error.value"
         @retry="trending.reload"
+      />
+      <MovieRail
+        v-if="showGenreTop"
+        :title="`Top rated in ${randomGenre.name}`"
+        :movies="genreTop.movies.value"
+        :status="genreTop.status.value"
+        :error="genreTop.error.value"
+        :more-to="{ name: 'genre', params: { slug: randomGenre.slug } }"
+        @retry="genreTop.reload"
       />
       <MovieRail
         title="Popular"

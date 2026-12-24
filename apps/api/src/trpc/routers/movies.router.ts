@@ -1,4 +1,4 @@
-import { movieByTmdbIdInput, searchMoviesInput } from '@ratemix/shared';
+import { discoverMoviesInput, movieByTmdbIdInput, searchMoviesInput } from '@ratemix/shared';
 import type { TrpcContext } from '../context';
 import type { MoviesApi, Viewer } from '../deps';
 import { publicProcedure, router } from '../trpc';
@@ -10,6 +10,9 @@ export function createMoviesRouter(movies: MoviesApi) {
     search: publicProcedure
       .input(searchMoviesInput)
       .query(({ input, ctx }) => movies.search(input, viewerOf(ctx))),
+    discover: publicProcedure
+      .input(discoverMoviesInput)
+      .query(({ input, ctx }) => movies.discover(input, viewerOf(ctx))),
     /** Metadata + every per-source rating + this user's composite score. */
     getById: publicProcedure
       .input(movieByTmdbIdInput)

@@ -11,6 +11,7 @@ function deps(): RouterDeps {
   return {
     movies: {
       search: vi.fn(),
+      discover: vi.fn(),
       getById: vi.fn(async () => ({ tmdbId: 1 }) as MovieDetailDto),
       trending: vi.fn(),
       popular: vi.fn(),
