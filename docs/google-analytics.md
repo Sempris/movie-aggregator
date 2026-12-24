@@ -83,6 +83,10 @@ Google (including possibly to the USA), the retention period, and how to withdra
 settings link). Generators such as [e-recht24.de](https://www.e-recht24.de) or
 [datenschutz-generator.de](https://datenschutz-generator.de) produce this text. This is not legal advice.
 
+Movie pages also embed **YouTube trailers**. They load only when a visitor presses Play (nothing is requested
+from YouTube or Google before that), through YouTube's privacy-enhanced mode (`youtube-nocookie.com`). The
+privacy policy should still mention YouTube embeds; the generators above have a ready-made YouTube section.
+
 ## Turning it off
 
 Empty the value (`GA_MEASUREMENT_ID=`) in `/opt/ratemix/.env` and run the rebuild command from step 4.

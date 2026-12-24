@@ -20,11 +20,24 @@ export interface TmdbMovieSummary {
   adult?: boolean;
 }
 
+export interface TmdbVideo {
+  /** YouTube video ID when site is "YouTube". */
+  key: string;
+  name?: string;
+  site?: string;
+  /** "Trailer", "Teaser", "Clip", "Featurette", "Behind the Scenes", ... */
+  type?: string;
+  official?: boolean;
+  iso_639_1?: string | null;
+  published_at?: string;
+}
+
 export interface TmdbMovieDetails extends TmdbMovieSummary {
   imdb_id?: string | null;
   runtime?: number | null;
   genres?: Array<{ id: number; name: string }>;
   external_ids?: { imdb_id?: string | null };
+  videos?: { results?: TmdbVideo[] };
 }
 
 export interface TmdbPage<T> {
@@ -52,6 +65,46 @@ function normalizeImdbId(value: string | null | undefined): string | null {
   return value && /^tt\d{5,}$/.test(value) ? value : null;
 }
 
+/** YouTube video IDs are 11 URL-safe characters; anything else is never put into a URL. */
+export function isYoutubeKey(key: string): boolean {
+  return /^[A-Za-z0-9_-]{11}$/.test(key);
+}
+
+/** Languages asked for with the videos, best first: English, then no spoken language, then German. */
+const TRAILER_LANGUAGES = ['en', null, 'de'] as const;
+
+/**
+ * Picks the one trailer to show: YouTube only, trailers before teasers, official before fan
+ * uploads, English before language-neutral before German, then the most recently published.
+ */
+export function pickTrailer(videos: TmdbVideo[] | undefined): { key: string; name: string } | null {
+  const rank = (video: TmdbVideo) => {
+    const language = TRAILER_LANGUAGES.indexOf(
+      (video.iso_639_1 ?? null) as (typeof TRAILER_LANGUAGES)[number],
+    );
+    return [
+      video.type === 'Trailer' ? 0 : 1,
+      video.official ? 0 : 1,
+      language === -1 ? TRAILER_LANGUAGES.length : language,
+    ];
+  };
+  const candidates = (videos ?? []).filter(
+    (video) =>
+      video.site === 'YouTube' &&
+      (video.type === 'Trailer' || video.type === 'Teaser') &&
+      isYoutubeKey(video.key),
+  );
+  candidates.sort((a, b) => {
+    const [ra, rb] = [rank(a), rank(b)];
+    for (let index = 0; index < ra.length; index += 1) {
+      if (ra[index] !== rb[index]) return ra[index]! - rb[index]!;
+    }
+    return Date.parse(b.published_at ?? '') - Date.parse(a.published_at ?? '') || 0;
+  });
+  const best = candidates[0];
+  return best ? { key: best.key, name: best.name?.trim() || 'Trailer' } : null;
+}
+
 /** Fields present in list/search payloads. Never overwrites detail-only fields. */
 export function metadataFromSummary(movie: TmdbMovieSummary): MovieMetadataPatch {
   const release = parseReleaseDate(movie.release_date);
@@ -73,7 +126,17 @@ export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch
     imdbId: normalizeImdbId(movie.imdb_id ?? movie.external_ids?.imdb_id),
     runtimeMinutes: movie.runtime && movie.runtime > 0 ? movie.runtime : null,
     genres: (movie.genres ?? []).map((genre) => genre.name),
+    // Only details carry videos; a refresh that finds none clears a trailer TMDB has removed.
+    ...trailerFields(movie),
   };
+}
+
+function trailerFields(
+  movie: TmdbMovieDetails,
+): Pick<MovieMetadataPatch, 'trailerKey' | 'trailerName'> {
+  if (!movie.videos) return {};
+  const trailer = pickTrailer(movie.videos.results);
+  return { trailerKey: trailer?.key ?? null, trailerName: trailer?.name ?? null };
 }
 
 /** TMDB reports vote_average 0 for titles nobody has rated yet; treat that as "no score". */
@@ -116,7 +179,8 @@ export class TmdbClient {
   /** Returns null when TMDB doesn't know the ID. */
   async getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails | null> {
     return this.get<TmdbMovieDetails>(`/movie/${tmdbId}`, {
-      append_to_response: 'external_ids',
+      append_to_response: 'external_ids,videos',
+      include_video_language: 'en,null,de',
       language: 'en-US',
     });
   }

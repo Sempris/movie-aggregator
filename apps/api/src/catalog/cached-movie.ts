@@ -14,6 +14,9 @@ export interface CachedMovie {
   backdropPath: string | null;
   runtimeMinutes: number | null;
   genres: string[];
+  /** Optional: snapshots cached before trailers existed lack them. */
+  trailerKey?: string | null;
+  trailerName?: string | null;
   detailsFetchedAt: string | null;
   ratings: CachedRating[];
   syncs: CachedSync[];

@@ -180,6 +180,7 @@ export const fixtureMovie: MovieDetailDto = {
     basedOn: ['tmdb', 'imdb', 'rotten_tomatoes', 'metacritic', 'trakt'],
   },
   links: { tmdb: 'https://www.themoviedb.org/movie/1001', imdb: null },
+  trailer: null,
 };
 
 export const defaultHandlers: Record<string, Handler> = {

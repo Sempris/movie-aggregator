@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { mockFetch } from '../../../test/fetch-mock';
 import { PermanentProviderError } from '../../common/errors';
 import { TmdbAdapter } from './tmdb.adapter';
-import { TmdbClient, metadataFromDetails, tmdbImageUrl, tmdbRating } from './tmdb.client';
+import { toTrailerDto } from '../../movies/movie-mapper';
+import {
+  TmdbClient,
+  type TmdbVideo,
+  metadataFromDetails,
+  pickTrailer,
+  tmdbImageUrl,
+  tmdbRating,
+} from './tmdb.client';
 
 describe('TmdbClient', () => {
   it('sends v3 keys as a query parameter', async () => {
@@ -26,6 +34,20 @@ describe('TmdbClient', () => {
       },
     ]);
     await new TmdbClient('eyJhbGciOi.token', fetchFn).getMovieDetails(1);
+    expect(fetchFn).toHaveBeenCalledOnce();
+  });
+
+  it('asks for videos in the same details request', async () => {
+    const fetchFn = mockFetch([
+      {
+        match: (url) =>
+          url.pathname.endsWith('/movie/550') &&
+          url.searchParams.get('append_to_response') === 'external_ids,videos' &&
+          url.searchParams.get('include_video_language') === 'en,null,de',
+        body: { id: 550, title: 'Fight Club' },
+      },
+    ]);
+    await new TmdbClient('k', fetchFn).getMovieDetails(550);
     expect(fetchFn).toHaveBeenCalledOnce();
   });
 
@@ -84,5 +106,65 @@ describe('TMDB mapping', () => {
   it('builds image URLs', () => {
     expect(tmdbImageUrl('/a.jpg', 'w342')).toBe('https://image.tmdb.org/t/p/w342/a.jpg');
     expect(tmdbImageUrl(null, 'w342')).toBeNull();
+  });
+});
+
+describe('trailers', () => {
+  const video = (overrides: Partial<TmdbVideo>): TmdbVideo => ({
+    key: 'aaaaaaaaaaa',
+    name: 'Trailer',
+    site: 'YouTube',
+    type: 'Trailer',
+    official: true,
+    iso_639_1: 'en',
+    published_at: '2020-01-01T00:00:00.000Z',
+    ...overrides,
+  });
+
+  it('prefers official English YouTube trailers, newest first', () => {
+    const picked = pickTrailer([
+      video({ key: 'teaser00000', type: 'Teaser' }),
+      video({ key: 'fanmade0000', official: false }),
+      video({ key: 'german00000', iso_639_1: 'de' }),
+      video({ key: 'vimeo000000', site: 'Vimeo' }),
+      video({ key: 'featurette0', type: 'Featurette' }),
+      video({ key: 'older000000', name: 'Official Trailer', published_at: '2019-05-01T00:00:00Z' }),
+      video({ key: 'newer000000', name: 'Final Trailer', published_at: '2020-06-01T00:00:00Z' }),
+    ]);
+    expect(picked).toEqual({ key: 'newer000000', name: 'Final Trailer' });
+  });
+
+  it('falls back to a teaser, then other languages, and skips unusable videos', () => {
+    expect(pickTrailer([video({ key: 'teaser00000', type: 'Teaser' })])?.key).toBe('teaser00000');
+    expect(pickTrailer([video({ key: 'german00000', iso_639_1: 'de' })])?.key).toBe('german00000');
+    expect(pickTrailer([video({ key: 'bad key"><x' })])).toBeNull();
+    expect(pickTrailer([video({ type: 'Clip' }), video({ site: 'Vimeo' })])).toBeNull();
+    expect(pickTrailer(undefined)).toBeNull();
+  });
+
+  it('stores the trailer from details, and clears it when TMDB has none', () => {
+    const base = { id: 550, title: 'Fight Club' };
+    expect(
+      metadataFromDetails({ ...base, videos: { results: [video({ name: ' Trailer 2 ' })] } }),
+    ).toMatchObject({
+      trailerKey: 'aaaaaaaaaaa',
+      trailerName: 'Trailer 2',
+    });
+    expect(metadataFromDetails({ ...base, videos: { results: [] } })).toMatchObject({
+      trailerKey: null,
+      trailerName: null,
+    });
+    // Without a videos block (older callers) the stored trailer is left alone.
+    expect(metadataFromDetails(base)).not.toHaveProperty('trailerKey');
+  });
+
+  it('builds privacy-enhanced embed and watch links', () => {
+    expect(toTrailerDto('dfeUzm6KF4g', 'Official Trailer')).toEqual({
+      name: 'Official Trailer',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dfeUzm6KF4g?autoplay=1&rel=0',
+      watchUrl: 'https://www.youtube.com/watch?v=dfeUzm6KF4g',
+    });
+    expect(toTrailerDto(null, null)).toBeNull();
+    expect(toTrailerDto('../../evil', 'x')).toBeNull();
   });
 });
