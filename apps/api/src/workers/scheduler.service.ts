@@ -18,6 +18,11 @@ import { TmdbClient, type TmdbMovieSummary } from '../sources/tmdb/tmdb.client';
 
 /** Upper bound of scheduled jobs per provider per run for providers without a daily quota. */
 const DEFAULT_PER_RUN_CAP = 300;
+/**
+ * Titles fetched before cast, crew and themes were stored get them back from TMDB in the background,
+ * this many per run (TMDB's worker paces 20 requests a second; OMDb's quota isn't involved).
+ */
+const CREDITS_BACKFILL_PER_RUN = 500;
 /** Titles viewed within this window stay on the refresh schedule. */
 const ACTIVE_VIEW_WINDOW_MS = 30 * DAY_MS;
 
@@ -74,6 +79,19 @@ export class SchedulerService {
         due.map((candidate) => candidate.id),
       );
       summary[provider] = { candidates: candidates.length, enqueued, cap };
+    }
+
+    if (this.registry.configuredMap().tmdb) {
+      const ids = await this.repository.findMissingCredits(
+        new Date(now.getTime() - HOUR_MS),
+        CREDITS_BACKFILL_PER_RUN,
+      );
+      const enqueued = await this.ingestion.enqueueScheduled('tmdb', ids);
+      summary['tmdb_credits_backfill'] = {
+        candidates: ids.length,
+        enqueued,
+        cap: CREDITS_BACKFILL_PER_RUN,
+      };
     }
 
     const previousHour = await this.stats.summaryForHour(new Date(now.getTime() - HOUR_MS));

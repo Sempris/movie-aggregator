@@ -211,6 +211,26 @@ export class RatingsRepository {
     `;
   }
 
+  /**
+   * Titles whose TMDB details were stored before cast, crew and themes were (credits still NULL),
+   * most relevant first: recently viewed, then popular. Skips titles TMDB was asked about since
+   * `attemptCutoff`, or that TMDB doesn't know, so nothing is fetched in a loop.
+   */
+  async findMissingCredits(attemptCutoff: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT m.id
+      FROM movies m
+      LEFT JOIN movie_provider_sync s ON s.movie_id = m.id AND s.provider = 'tmdb'
+      WHERE m.credits IS NULL
+        AND m.details_fetched_at IS NOT NULL
+        AND (s.status IS NULL OR s.status = 'ok')
+        AND (s.last_attempt_at IS NULL OR s.last_attempt_at < ${attemptCutoff})
+      ORDER BY m.last_viewed_at DESC NULLS LAST, m.popularity DESC NULLS LAST
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => row.id);
+  }
+
   async replaceList(list: CatalogList, movieIds: readonly string[], now: Date): Promise<void> {
     const unique = [...new Set(movieIds)];
     await this.prisma.$transaction([
