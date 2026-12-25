@@ -158,6 +158,16 @@ cd /opt/ratemix && git pull && dc up -d --build && docker image prune -f
 
 New database migrations run automatically before the API restarts.
 
+If the update changed `deploy/Caddyfile` (for example a new subdomain), also recreate Caddy.
+`git pull` replaces the file, but the running Caddy container keeps reading the old copy:
+
+```bash
+dc up -d --force-recreate caddy
+```
+
+Not sure whether it changed? Running it anyway is harmless; the site is unreachable for a few
+seconds while Caddy restarts.
+
 ## Backups
 
 The database is the only state worth keeping (Redis holds caches and job queues that rebuild themselves).
