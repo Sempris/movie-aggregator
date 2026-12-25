@@ -3,9 +3,22 @@
 # DNS points at this server and ports 80 and 443 are open.
 
 {$DOMAIN} {
-	reverse_proxy web:80
+	# Cookie-free visitor statistics: the site sends page views here, on its own domain, and only this
+	# one Umami endpoint is reachable through it (docs/visitor-stats.md).
+	handle /insights/api/send {
+		rewrite * /api/send
+		reverse_proxy umami:3000
+	}
+	handle {
+		reverse_proxy web:80
+	}
 }
 
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
+}
+
+# The statistics dashboard (needs a DNS record for stats.<domain>).
+stats.{$DOMAIN} {
+	reverse_proxy umami:3000
 }

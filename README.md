@@ -273,6 +273,9 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full u
 **Google Analytics** (optional, with a built-in cookie consent banner): see
 [docs/google-analytics.md](docs/google-analytics.md).
 
+**Visitor statistics** (self-hosted Umami, no cookies or consent banner): see
+[docs/visitor-stats.md](docs/visitor-stats.md).
+
 **Everything in Docker** (production-like, on one machine; not for a public server as is, because Postgres and
 Redis ports are published with default passwords):
 

@@ -145,6 +145,11 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full u
 A yellow button appears in the footer, and a compact one in the header on tablets and desktops. It's a plain
 link, so nothing loads from Buy Me a Coffee until someone clicks it.
 
+## 11. Cookie-free visitor statistics
+
+Self-hosted Umami counts visits, page views and visit duration without a cookie banner. It needs
+three values in `.env` and a DNS record for `stats.<domain>`: see [visitor-stats.md](visitor-stats.md).
+
 ## Updating
 
 ```bash
