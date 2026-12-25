@@ -30,7 +30,13 @@ cd /opt/ratemix
 echo "UMAMI_APP_SECRET=$(openssl rand -hex 32)" >> .env
 echo "UMAMI_WEBSITE_ID=$(cat /proc/sys/kernel/random/uuid)" >> .env
 echo 'UMAMI_ADMIN_PASSWORD=choose-a-long-password' >> .env
-nano .env   # replace choose-a-long-password with your own password
+```
+
+Then put in your own password (letters, digits and dashes only; replace `MyLongPassword-2026`):
+
+```bash
+sed -i 's/^UMAMI_ADMIN_PASSWORD=.*/UMAMI_ADMIN_PASSWORD=MyLongPassword-2026/' .env
+grep UMAMI .env   # should list exactly three lines
 ```
 
 `UMAMI_ADMIN_PASSWORD` replaces Umami's well-known default login (`admin` / `umami`) before the
@@ -45,6 +51,13 @@ git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml --pr
 
 This creates Umami's database inside the existing Postgres, starts Umami, replaces the default
 password and registers the site, then rebuilds the web app with the website ID.
+
+Then recreate Caddy so it picks up the new `stats.` address from `deploy/Caddyfile` (without this,
+`https://stats.<your-domain>` is unreachable):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --force-recreate caddy
+```
 
 **4. Check.**
 
