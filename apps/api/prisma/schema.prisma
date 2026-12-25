@@ -34,6 +34,10 @@ model Movie {
   credits          Json?
   /// TMDB keywords shown as themes ([{ id, name }]); null until TMDB details include them.
   themes           Json?
+  /// FSK rating and where to watch in Germany (see src/catalog/germany.ts); null until fetched.
+  germany          Json?
+  /// IMDb's awards summary from OMDb ("Won 4 Oscars. 160 wins & 220 nominations total").
+  awards           String?
   /// Set once full TMDB details (including imdb_id) have been stored.
   detailsFetchedAt DateTime? @map("details_fetched_at")
   /// Throttled "someone opened this title" marker; scheduled refreshes focus on viewed titles.

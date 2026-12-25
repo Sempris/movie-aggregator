@@ -19,7 +19,7 @@ import { TmdbClient, type TmdbMovieSummary } from '../sources/tmdb/tmdb.client';
 /** Upper bound of scheduled jobs per provider per run for providers without a daily quota. */
 const DEFAULT_PER_RUN_CAP = 300;
 /**
- * Titles fetched before cast, crew and themes were stored get them back from TMDB in the background,
+ * Titles fetched before cast, crew, themes and German offers were stored get them from TMDB in the background,
  * this many per run (TMDB's worker paces 20 requests a second; OMDb's quota isn't involved).
  */
 const CREDITS_BACKFILL_PER_RUN = 500;

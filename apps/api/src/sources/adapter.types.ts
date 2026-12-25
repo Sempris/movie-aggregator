@@ -1,4 +1,5 @@
 import type { StoredCredits, StoredTheme } from '../catalog/credits';
+import type { StoredGermany } from '../catalog/germany';
 import type { ProviderId, SourceId } from '@ratemix/shared';
 
 /** What an adapter needs to know about a title to look it up. */
@@ -48,6 +49,10 @@ export interface MovieMetadataPatch {
   credits?: StoredCredits;
   /** TMDB keywords shown as themes, e.g. "time travel", with their IDs. */
   themes?: StoredTheme[];
+  /** FSK rating and where to watch in Germany. */
+  germany?: StoredGermany;
+  /** IMDb's awards summary from OMDb ("Won 4 Oscars. 160 wins & 220 nominations total"). */
+  awards?: string | null;
 }
 
 export type AdapterResult =

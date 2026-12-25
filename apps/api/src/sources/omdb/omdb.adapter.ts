@@ -23,6 +23,14 @@ export interface OmdbResponse {
   imdbVotes?: string;
   Metascore?: string;
   Ratings?: Array<{ Source: string; Value: string }>;
+  /** "Won 4 Oscars. 160 wins & 220 nominations total", or "N/A". */
+  Awards?: string;
+}
+
+/** IMDb's awards summary, or null when the title has none. */
+export function parseOmdbAwards(body: OmdbResponse): string | null {
+  const awards = body.Awards?.trim();
+  return awards && awards !== 'N/A' ? awards.slice(0, 300) : null;
 }
 
 type OmdbSourceId = 'imdb' | 'rotten_tomatoes' | 'metacritic';
@@ -146,6 +154,11 @@ export class OmdbAdapter implements RatingSourceAdapter {
         return { status: 'not_found', message: error };
       throw new UpstreamError('omdb', response.status, error);
     }
-    return { status: 'ok', ratings: parseOmdbRatings(body) };
+    return {
+      status: 'ok',
+      ratings: parseOmdbRatings(body),
+      // Always set, so a refresh also clears awards IMDb no longer lists.
+      metadata: { awards: parseOmdbAwards(body) },
+    };
   }
 }

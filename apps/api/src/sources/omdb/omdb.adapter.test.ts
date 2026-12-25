@@ -70,6 +70,24 @@ describe('OmdbAdapter', () => {
     expect([...store.values.values()]).toEqual([1]);
   });
 
+  it('passes on the awards summary, and clears it when IMDb lists none', async () => {
+    const won = adapterWith({
+      Response: 'True',
+      imdbRating: '8.8',
+      Awards: 'Won 4 Oscars. 160 wins & 220 nominations total',
+    });
+    await expect(won.adapter.fetchRatings(movie, { trigger: 'on_demand' })).resolves.toMatchObject({
+      status: 'ok',
+      metadata: { awards: 'Won 4 Oscars. 160 wins & 220 nominations total' },
+    });
+    const none = adapterWith({ Response: 'True', imdbRating: '6.1', Awards: 'N/A' });
+    await expect(none.adapter.fetchRatings(movie, { trigger: 'on_demand' })).resolves.toMatchObject(
+      {
+        metadata: { awards: null },
+      },
+    );
+  });
+
   it('maps "Movie not found!" to not_found', async () => {
     const { adapter } = adapterWith({ Response: 'False', Error: 'Movie not found!' });
     expect((await adapter.fetchRatings(movie, { trigger: 'on_demand' })).status).toBe('not_found');
