@@ -221,6 +221,13 @@ export const fixtureMovie: MovieDetailDto = {
     { tmdbId: 502, name: 'coming of age' },
   ],
   fsk: '12',
+  awards: {
+    headline: 'Won 2 Oscars',
+    headlineWon: true,
+    wins: 41,
+    nominations: 1,
+    text: 'Won 2 Oscars. 41 wins & 1 nomination total',
+  },
   watchDe: {
     stream: [
       {

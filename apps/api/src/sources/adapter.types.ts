@@ -51,6 +51,8 @@ export interface MovieMetadataPatch {
   themes?: StoredTheme[];
   /** FSK rating and where to watch in Germany. */
   germany?: StoredGermany;
+  /** IMDb's awards summary from OMDb ("Won 4 Oscars. 160 wins & 220 nominations total"). */
+  awards?: string | null;
 }
 
 export type AdapterResult =

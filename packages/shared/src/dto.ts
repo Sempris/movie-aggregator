@@ -57,6 +57,20 @@ export interface MovieDetailDto extends MovieSummaryDto {
   fsk: FskRating | null;
   /** Where to watch in Germany; null until TMDB has been asked for this title. */
   watchDe: WatchProvidersDto | null;
+  /** Awards as IMDb lists them (via OMDb); null when there are none. */
+  awards: AwardsDto | null;
+}
+
+export interface AwardsDto {
+  /** The headline award, e.g. "Won 4 Oscars" or "Nominated for 1 Golden Globe". */
+  headline: string | null;
+  /** Whether the headline award was won or only nominated. */
+  headlineWon: boolean;
+  /** All wins and (further) nominations; null when IMDb gives no count. */
+  wins: number | null;
+  nominations: number | null;
+  /** IMDb's summary as it came, for text that doesn't follow the usual pattern. */
+  text: string;
 }
 
 /** FSK age ratings, the German counterpart to MPAA ratings. */

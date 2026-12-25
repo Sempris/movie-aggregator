@@ -2,6 +2,7 @@
 import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
 import FskBadge from '@/components/FskBadge.vue';
+import MovieAwards from '@/components/MovieAwards.vue';
 import MixerConsole from '@/components/MixerConsole.vue';
 import MovieCredits from '@/components/MovieCredits.vue';
 import MovieThemes from '@/components/MovieThemes.vue';
@@ -93,6 +94,7 @@ const facts = computed(() => {
             {{ movie.overview }}
           </p>
 
+          <MovieAwards v-if="movie?.awards" :awards="movie.awards" />
           <MovieCredits v-if="movie?.credits" :credits="movie.credits" />
           <MovieThemes v-if="movie?.themes.length" :themes="movie.themes" />
 

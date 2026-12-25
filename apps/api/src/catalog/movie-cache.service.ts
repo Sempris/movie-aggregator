@@ -122,6 +122,7 @@ export class MovieCacheService {
       credits: parseStoredCredits(row.credits),
       themes: parseStoredThemes(row.themes),
       germany: parseStoredGermany(row.germany),
+      awards: row.awards,
       detailsFetchedAt: iso(row.detailsFetchedAt),
       ratings: row.ratings.flatMap((rating) =>
         isSourceId(rating.sourceId)
