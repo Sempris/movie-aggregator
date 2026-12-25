@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useTitle } from '@vueuse/core';
 import { computed } from 'vue';
+import FskBadge from '@/components/FskBadge.vue';
 import MixerConsole from '@/components/MixerConsole.vue';
 import MovieCredits from '@/components/MovieCredits.vue';
 import MovieThemes from '@/components/MovieThemes.vue';
 import SourceReadouts from '@/components/SourceReadouts.vue';
 import TrailerPlayer from '@/components/TrailerPlayer.vue';
+import WhereToWatch from '@/components/WhereToWatch.vue';
 import { useMovieDetail } from '@/composables/useMovieDetail';
 import { formatRuntime } from '@/lib/format';
 
@@ -52,15 +54,20 @@ const facts = computed(() => {
 
     <template v-else>
       <div class="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <div class="hidden md:block">
-          <img
-            v-if="shown?.posterUrl"
-            :src="shown.posterUrl"
-            alt=""
-            class="aspect-[2/3] w-full rounded-sm bg-well object-cover"
-          />
-          <div v-else class="aspect-[2/3] w-full animate-pulse rounded-sm bg-well" />
-        </div>
+        <!-- Under the poster from tablets up; on phones (no poster) after the description. -->
+        <aside class="order-last flex flex-col gap-5 md:order-none">
+          <div class="hidden md:block">
+            <img
+              v-if="shown?.posterUrl"
+              :src="shown.posterUrl"
+              alt=""
+              class="aspect-[2/3] w-full rounded-sm bg-well object-cover"
+            />
+            <div v-else class="aspect-[2/3] w-full animate-pulse rounded-sm bg-well" />
+          </div>
+          <FskBadge v-if="movie?.fsk" :fsk="movie.fsk" />
+          <WhereToWatch v-if="movie?.watchDe" :watch="movie.watchDe" />
+        </aside>
 
         <div class="flex min-w-0 flex-col gap-4">
           <div v-if="shown" class="flex flex-col gap-2">

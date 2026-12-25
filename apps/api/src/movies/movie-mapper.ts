@@ -16,6 +16,7 @@ import type { CachedMovie, CachedSync } from '../catalog/cached-movie';
 import type { StoredCredits } from '../catalog/credits';
 import { STALE_QUEUED_MS } from '../catalog/refresh-policy';
 import { isYoutubeKey, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
+import { toWatchProvidersDto } from './watch-platforms';
 
 export function isRatingsPending(syncs: readonly CachedSync[], now: Date): boolean {
   return syncs.some(
@@ -107,6 +108,8 @@ export function toDetailDto(
     trailer: toTrailerDto(movie.trailerKey, movie.trailerName),
     credits: toCreditsDto(movie.credits),
     themes: (movie.themes ?? []).map((theme) => ({ tmdbId: theme.id, name: theme.name })),
+    fsk: movie.germany?.fsk ?? null,
+    watchDe: toWatchProvidersDto(movie.germany, movie.tmdbId),
   };
 }
 

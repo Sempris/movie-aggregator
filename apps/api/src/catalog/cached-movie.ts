@@ -1,5 +1,6 @@
 import type { ProviderId, ProviderSyncStatus, SourceId } from '@ratemix/shared';
 import type { StoredCredits, StoredTheme } from './credits';
+import type { StoredGermany } from './germany';
 
 /** Non-user-specific snapshot of a movie as stored in Redis. Dates are ISO strings. */
 export interface CachedMovie {
@@ -21,6 +22,8 @@ export interface CachedMovie {
   /** Optional like the trailer fields; null or missing means "credits not fetched yet". */
   credits?: StoredCredits | null;
   themes?: StoredTheme[] | null;
+  /** FSK rating and where to watch; null or missing means "not fetched yet". */
+  germany?: StoredGermany | null;
   detailsFetchedAt: string | null;
   ratings: CachedRating[];
   syncs: CachedSync[];

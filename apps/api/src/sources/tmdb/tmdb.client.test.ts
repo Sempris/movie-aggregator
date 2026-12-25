@@ -5,7 +5,10 @@ import { TmdbAdapter } from './tmdb.adapter';
 import { toTrailerDto } from '../../movies/movie-mapper';
 import {
   TmdbClient,
+  type TmdbMovieDetails,
   type TmdbVideo,
+  fskFromTmdb,
+  germanyFromTmdb,
   metadataFromDetails,
   pickTrailer,
   tmdbImageUrl,
@@ -37,12 +40,13 @@ describe('TmdbClient', () => {
     expect(fetchFn).toHaveBeenCalledOnce();
   });
 
-  it('asks for videos, credits and keywords in the same details request', async () => {
+  it('asks for videos, credits, keywords, age ratings and offers in one details request', async () => {
     const fetchFn = mockFetch([
       {
         match: (url) =>
           url.pathname.endsWith('/movie/550') &&
-          url.searchParams.get('append_to_response') === 'external_ids,videos,credits,keywords' &&
+          url.searchParams.get('append_to_response') ===
+            'external_ids,videos,credits,keywords,release_dates,watch/providers' &&
           url.searchParams.get('include_video_language') === 'en,null,de',
         body: { id: 550, title: 'Fight Club' },
       },
@@ -166,5 +170,79 @@ describe('trailers', () => {
     });
     expect(toTrailerDto(null, null)).toBeNull();
     expect(toTrailerDto('../../evil', 'x')).toBeNull();
+  });
+});
+
+describe('Germany: FSK rating and where to watch', () => {
+  const provider = (id: number, name: string, priority: number) => ({
+    provider_id: id,
+    provider_name: name,
+    logo_path: `/${id}.png`,
+    display_priority: priority,
+  });
+  const details: TmdbMovieDetails = {
+    id: 218,
+    title: 'The Terminator',
+    release_dates: {
+      results: [
+        { iso_3166_1: 'US', release_dates: [{ certification: 'R', type: 3 }] },
+        {
+          iso_3166_1: 'DE',
+          release_dates: [
+            { certification: '18', release_date: '1985-03-21T00:00:00.000Z', type: 3 },
+            { certification: '16', release_date: '2017-04-27T00:00:00.000Z', type: 5 },
+            { certification: '', release_date: '2024-01-01T00:00:00.000Z', type: 4 },
+          ],
+        },
+      ],
+    },
+    'watch/providers': {
+      results: {
+        DE: {
+          link: 'https://www.themoviedb.org/movie/218-the-terminator/watch?locale=DE',
+          flatrate: [provider(1796, 'Netflix Standard with Ads', 86), provider(8, 'Netflix', 1)],
+          ads: [provider(613, 'Amazon Prime Video Free with Ads', 20)],
+          free: [provider(219, 'ARD Mediathek', 31)],
+          rent: [provider(2, 'Apple TV Store', 8), provider(10, 'Amazon Video', 10)],
+          buy: [provider(10, 'Amazon Video', 10), provider(35, 'Rakuten TV', 26)],
+        },
+        US: { flatrate: [provider(15, 'Hulu', 3)] },
+      },
+    },
+  };
+
+  it('takes the FSK rating of the newest German release that has one', () => {
+    expect(fskFromTmdb(details.release_dates?.results)).toBe('16');
+    expect(fskFromTmdb([{ iso_3166_1: 'DE', release_dates: [{ certification: 'R' }] }])).toBe(null);
+    expect(fskFromTmdb(undefined)).toBe(null);
+  });
+
+  it('keeps German offers in display order, each platform once per group', () => {
+    expect(germanyFromTmdb(details)).toEqual({
+      fsk: '16',
+      link: 'https://www.themoviedb.org/movie/218-the-terminator/watch?locale=DE',
+      stream: [
+        { id: 8, name: 'Netflix', logoPath: '/8.png' },
+        { id: 1796, name: 'Netflix Standard with Ads', logoPath: '/1796.png' },
+      ],
+      free: [
+        { id: 613, name: 'Amazon Prime Video Free with Ads', logoPath: '/613.png' },
+        { id: 219, name: 'ARD Mediathek', logoPath: '/219.png' },
+      ],
+      rentOrBuy: [
+        { id: 2, name: 'Apple TV Store', logoPath: '/2.png' },
+        { id: 10, name: 'Amazon Video', logoPath: '/10.png' },
+        { id: 35, name: 'Rakuten TV', logoPath: '/35.png' },
+      ],
+    });
+  });
+
+  it('stores "nothing in Germany" as empty lists, and nothing when TMDB was not asked', () => {
+    expect(
+      germanyFromTmdb({ id: 1, title: 'X', release_dates: { results: [] }, 'watch/providers': {} }),
+    ).toEqual({ fsk: null, link: null, stream: [], free: [], rentOrBuy: [] });
+    expect(germanyFromTmdb({ id: 1, title: 'X' })).toBe(null);
+    expect(metadataFromDetails({ id: 1, title: 'X' })).not.toHaveProperty('germany');
+    expect(metadataFromDetails(details).germany?.fsk).toBe('16');
   });
 });

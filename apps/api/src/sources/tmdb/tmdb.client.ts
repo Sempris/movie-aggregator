@@ -1,4 +1,4 @@
-import { normalizeScore, roundTo } from '@ratemix/shared';
+import { type FskRating, isFskRating, normalizeScore, roundTo } from '@ratemix/shared';
 import { PermanentProviderError, RateLimitedError, UpstreamError } from '../../common/errors';
 import { type FetchFn, USER_AGENT, parseRetryAfterMs, requestJson } from '../../common/http';
 import {
@@ -9,6 +9,12 @@ import {
   type StoredTheme,
   type StoredWriter,
 } from '../../catalog/credits';
+import {
+  MAX_OFFERS,
+  type StoredGermany,
+  type StoredWatchOffer,
+  isTmdbWatchLink,
+} from '../../catalog/germany';
 import type { MovieMetadataPatch, NormalizedRating } from '../adapter.types';
 
 const API_BASE = 'https://api.themoviedb.org/3';
@@ -63,6 +69,35 @@ export interface TmdbMovieDetails extends TmdbMovieSummary {
   videos?: { results?: TmdbVideo[] };
   credits?: { cast?: TmdbCastMember[]; crew?: TmdbCrewMember[] };
   keywords?: { keywords?: Array<{ id: number; name: string }> };
+  release_dates?: { results?: TmdbCountryReleases[] };
+  'watch/providers'?: { results?: Record<string, TmdbCountryWatchProviders | undefined> };
+}
+
+export interface TmdbCountryReleases {
+  iso_3166_1: string;
+  release_dates?: Array<{
+    /** The country's age rating, e.g. "12" for FSK 12; often empty. */
+    certification?: string;
+    release_date?: string;
+    /** 1 premiere, 2 limited theatrical, 3 theatrical, 4 digital, 5 physical, 6 TV. */
+    type?: number;
+  }>;
+}
+
+export interface TmdbWatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+  display_priority?: number;
+}
+
+export interface TmdbCountryWatchProviders {
+  link?: string;
+  flatrate?: TmdbWatchProvider[];
+  free?: TmdbWatchProvider[];
+  ads?: TmdbWatchProvider[];
+  rent?: TmdbWatchProvider[];
+  buy?: TmdbWatchProvider[];
 }
 
 export interface TmdbPage<T> {
@@ -97,7 +132,7 @@ export interface TmdbDiscoverParams {
   page: number;
 }
 
-export type TmdbImageSize = 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
+export type TmdbImageSize = 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
 
 export function tmdbImageUrl(path: string | null | undefined, size: TmdbImageSize): string | null {
   return path ? `${IMAGE_BASE}/${size}${path}` : null;
@@ -196,10 +231,57 @@ export function themesFromTmdb(keywords: NonNullable<TmdbMovieDetails['keywords'
   return uniquePeople(themes, MAX_THEMES);
 }
 
+/**
+ * The FSK rating of the most recent German release that has one: titles are sometimes re-rated
+ * for later releases (an 18 becoming a 16), and the newest rating is the one that applies now.
+ */
+export function fskFromTmdb(releases: TmdbCountryReleases[] | undefined): FskRating | null {
+  const german = releases?.find((country) => country.iso_3166_1 === 'DE');
+  const rated = (german?.release_dates ?? [])
+    .map((release) => ({ fsk: release.certification?.trim(), date: release.release_date ?? '' }))
+    .filter((release): release is { fsk: FskRating; date: string } => isFskRating(release.fsk))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  return rated[0]?.fsk ?? null;
+}
+
+/** Merges TMDB's offer lists into one, each platform once, in TMDB's display order. */
+function watchOffers(...lists: Array<TmdbWatchProvider[] | undefined>): StoredWatchOffer[] {
+  const seen = new Set<number>();
+  return lists
+    .flatMap((list) => list ?? [])
+    .filter((provider) => typeof provider.provider_id === 'number' && provider.provider_name)
+    .sort(
+      (a, b) =>
+        (a.display_priority ?? Number.MAX_SAFE_INTEGER) -
+        (b.display_priority ?? Number.MAX_SAFE_INTEGER),
+    )
+    .filter((provider) => !seen.has(provider.provider_id) && seen.add(provider.provider_id))
+    .slice(0, MAX_OFFERS)
+    .map((provider) => ({
+      id: provider.provider_id,
+      name: provider.provider_name.trim(),
+      logoPath: provider.logo_path ?? null,
+    }));
+}
+
+/** FSK rating and German offers; null when the payload asked for neither. */
+export function germanyFromTmdb(movie: TmdbMovieDetails): StoredGermany | null {
+  const watch = movie['watch/providers'];
+  if (!movie.release_dates || !watch) return null;
+  const de = watch.results?.['DE'];
+  return {
+    fsk: fskFromTmdb(movie.release_dates.results),
+    link: isTmdbWatchLink(de?.link) ? de.link : null,
+    stream: watchOffers(de?.flatrate),
+    free: watchOffers(de?.free, de?.ads),
+    rentOrBuy: watchOffers(de?.rent, de?.buy),
+  };
+}
+
 /** Fields present in list/search payloads. Never overwrites detail-only fields. */
 export function metadataFromSummary(
   movie: TmdbMovieSummary,
-): Omit<MovieMetadataPatch, 'credits' | 'themes'> {
+): Omit<MovieMetadataPatch, 'credits' | 'themes' | 'germany'> {
   const release = parseReleaseDate(movie.release_date);
   return {
     title: movie.title,
@@ -223,7 +305,13 @@ export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch
     ...trailerFields(movie),
     ...(movie.credits ? { credits: creditsFromTmdb(movie.credits) } : {}),
     ...(movie.keywords ? { themes: themesFromTmdb(movie.keywords) } : {}),
+    ...germanyField(movie),
   };
+}
+
+function germanyField(movie: TmdbMovieDetails): Pick<MovieMetadataPatch, 'germany'> {
+  const germany = germanyFromTmdb(movie);
+  return germany ? { germany } : {};
 }
 
 function trailerFields(
@@ -274,7 +362,7 @@ export class TmdbClient {
   /** Returns null when TMDB doesn't know the ID. */
   async getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails | null> {
     return this.get<TmdbMovieDetails>(`/movie/${tmdbId}`, {
-      append_to_response: 'external_ids,videos,credits,keywords',
+      append_to_response: 'external_ids,videos,credits,keywords,release_dates,watch/providers',
       include_video_language: 'en,null,de',
       language: 'en-US',
     });
