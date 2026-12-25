@@ -61,8 +61,72 @@ services:
       args:
         VITE_GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
         VITE_BUYMEACOFFEE_USERNAME: ${BUYMEACOFFEE_USERNAME:-}
+        VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     ports: !reset []
     restart: unless-stopped
+    logging: *logging
+
+  # ─── Cookie-free visitor statistics (Umami): docs/visitor-stats.md ───────────
+  # Creates Umami's own database inside the existing Postgres (once).
+  umami-db:
+    profiles: [full]
+    image: postgres:17-alpine
+    environment: &umami-psql
+      PGHOST: postgres
+      PGUSER: ratemix
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ratemix
+    command:
+      - sh
+      - -c
+      - psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'umami'" | grep -q 1 || psql -c 'CREATE DATABASE umami'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  umami:
+    profiles: [full]
+    image: ghcr.io/umami-software/umami:3.5
+    environment:
+      DATABASE_URL: postgresql://ratemix:${POSTGRES_PASSWORD}@postgres:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in .env (see docs/visitor-stats.md)}
+      # The anonymous visitor code changes every day: a visitor is recognised within one day only.
+      SALT_ROTATION: daily
+      DISABLE_TELEMETRY: '1'
+      DISABLE_UPDATES: '1'
+    depends_on:
+      umami-db:
+        condition: service_completed_successfully
+    init: true
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs http://localhost:3000/api/heartbeat || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    logging: *logging
+
+  # Replaces Umami's default admin password and registers the website (deploy/umami-setup.sql).
+  umami-setup:
+    profiles: [full]
+    image: postgres:17-alpine
+    environment:
+      <<: *umami-psql
+      PGDATABASE: umami
+      UMAMI_ADMIN_PASSWORD: ${UMAMI_ADMIN_PASSWORD:?set UMAMI_ADMIN_PASSWORD in .env (see docs/visitor-stats.md)}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:?set UMAMI_WEBSITE_ID in .env (see docs/visitor-stats.md)}
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/umami-setup.sql:/umami-setup.sql:ro
+    command:
+      - sh
+      - -c
+      - psql -v ON_ERROR_STOP=1 -v pw="$$UMAMI_ADMIN_PASSWORD" -v website="$$UMAMI_WEBSITE_ID" -v domain="$$DOMAIN" -f /umami-setup.sql
+    depends_on:
+      umami:
+        condition: service_healthy
     logging: *logging
 
   caddy:

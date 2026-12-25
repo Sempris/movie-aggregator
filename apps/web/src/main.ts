@@ -7,6 +7,7 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { initAnalytics } from './lib/analytics';
 import { initTheme } from './lib/theme';
+import { initVisitStats } from './lib/visitStats';
 import { router } from './router';
 
 initTheme();
@@ -22,4 +23,5 @@ if (import.meta.env.VITE_SENTRY_DSN) {
 app.use(pinia);
 app.use(router);
 initAnalytics(router);
+initVisitStats(router);
 app.mount('#app');

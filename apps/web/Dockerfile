@@ -12,6 +12,7 @@ ARG VITE_API_URL=
 ARG VITE_SENTRY_DSN=
 ARG VITE_GA_MEASUREMENT_ID=
 ARG VITE_BUYMEACOFFEE_USERNAME=
+ARG VITE_UMAMI_WEBSITE_ID=
 RUN pnpm --filter @ratemix/shared build && pnpm --filter @ratemix/web exec vite build
 
 FROM nginx:1.29-alpine
