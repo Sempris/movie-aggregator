@@ -62,6 +62,12 @@ services:
         VITE_GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
         VITE_BUYMEACOFFEE_USERNAME: ${BUYMEACOFFEE_USERNAME:-}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+        # Legal notice and privacy policy (docs/legal-pages.md): required, so the site never goes
+        # online with an empty one.
+        VITE_LEGAL_NAME: ${LEGAL_NAME:?set LEGAL_NAME in .env, see docs/legal-pages.md}
+        VITE_LEGAL_ADDRESS: ${LEGAL_ADDRESS:?set LEGAL_ADDRESS in .env, see docs/legal-pages.md}
+        VITE_LEGAL_EMAIL: ${LEGAL_EMAIL:?set LEGAL_EMAIL in .env, see docs/legal-pages.md}
+        VITE_LEGAL_PHONE: ${LEGAL_PHONE:-}
     ports: !reset []
     restart: unless-stopped
     logging: *logging

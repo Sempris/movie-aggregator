@@ -150,6 +150,11 @@ link, so nothing loads from Buy Me a Coffee until someone clicks it.
 Self-hosted Umami counts visits, page views and visit duration without a cookie banner. It needs
 three values in `.env` and a DNS record for `stats.<domain>`: see [visitor-stats.md](visitor-stats.md).
 
+## 12. Legal notice and privacy policy
+
+Your name, address and email are required in `.env` before the site can be built: see
+[legal-pages.md](legal-pages.md).
+
 ## Updating
 
 ```bash
@@ -201,6 +206,7 @@ dc up -d
 | Symptom                                        | What to check                                                                                                                                                                                                |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Browser shows a certificate error              | `dc logs caddy`. Usually DNS doesn't point at the server yet, or ports 80/443 are closed.                                                                                                                    |
+| `set LEGAL_NAME in .env` (or `LEGAL_…`)        | Your details for the legal notice are missing: see [legal-pages.md](legal-pages.md).                                                                                                                         |
 | `set DOMAIN in .env` / `set POSTGRES_PASSWORD` | `.env` is missing in `/opt/ratemix`, or the value is empty.                                                                                                                                                  |
 | `api` keeps restarting                         | `dc logs api`. A placeholder `JWT_ACCESS_SECRET` is refused in production.                                                                                                                                   |
 | Site loads but no movies                       | `dc logs worker`. Look for a missing or wrong `TMDB_API_KEY`.                                                                                                                                                |

@@ -78,7 +78,11 @@ function showIssue(issues: ReadonlyArray<{ message: string }>) {
         {{ mode === 'signin' ? 'Sign in' : 'Create an account' }}
       </h1>
       <p class="text-ink-2">
-        An account keeps your mix in sync across devices. Everything else works without one.
+        An account keeps your mix in sync across devices. Everything else works without one. How we
+        handle your data is in the
+        <RouterLink :to="{ name: 'privacy' }" class="underline underline-offset-4"
+          >privacy policy</RouterLink
+        >.
       </p>
     </div>
 

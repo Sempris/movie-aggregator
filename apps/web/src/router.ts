@@ -39,6 +39,18 @@ export const router = createRouter({
       props: (route) => ({ person: Number(route.params['id']) }),
     },
     { path: '/guide', name: 'guide', component: () => import('./views/GuideView.vue') },
+    {
+      path: '/impressum',
+      alias: '/legal-notice',
+      name: 'legal-notice',
+      component: () => import('./views/LegalNoticeView.vue'),
+    },
+    {
+      path: '/privacy',
+      alias: '/datenschutz',
+      name: 'privacy',
+      component: () => import('./views/PrivacyView.vue'),
+    },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
     { path: '/signin', name: 'signin', component: () => import('./views/SignInView.vue') },
     {

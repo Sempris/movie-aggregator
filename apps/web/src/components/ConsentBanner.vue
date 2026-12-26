@@ -21,6 +21,15 @@ const visible = computed(() => analyticsEnabled() && analyticsConsent.value === 
         and sends usage data to Google. You can change your choice any time under "Cookie settings"
         at the bottom of the page.
       </p>
+      <!-- The banner covers the footer, so its legal links are repeated here. -->
+      <p class="mt-1 flex flex-wrap gap-x-4">
+        <RouterLink :to="{ name: 'privacy' }" class="underline underline-offset-2"
+          >Privacy policy</RouterLink
+        >
+        <RouterLink :to="{ name: 'legal-notice' }" class="underline underline-offset-2"
+          >Legal notice (Impressum)</RouterLink
+        >
+      </p>
     </div>
     <div class="flex shrink-0 gap-2">
       <button

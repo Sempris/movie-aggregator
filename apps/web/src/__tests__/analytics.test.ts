@@ -23,6 +23,8 @@ function makeRouter(): Router {
     routes: [
       { path: '/', component: Blank },
       { path: '/movie/:id', component: Blank },
+      { path: '/privacy', name: 'privacy', component: Blank },
+      { path: '/impressum', name: 'legal-notice', component: Blank },
     ],
   });
 }

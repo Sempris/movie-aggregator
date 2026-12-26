@@ -10,6 +10,13 @@ interface ImportMetaEnv {
   readonly VITE_BUYMEACOFFEE_USERNAME?: string;
   /** Umami website ID (a UUID) for the cookie-free visitor statistics. Empty turns them off. */
   readonly VITE_UMAMI_WEBSITE_ID?: string;
+  /** Who runs the site, for the legal notice and privacy policy (docs/legal-pages.md). */
+  readonly VITE_LEGAL_NAME?: string;
+  /** Postal address, lines separated by semicolons: "Street 1; 12345 City; Germany". */
+  readonly VITE_LEGAL_ADDRESS?: string;
+  readonly VITE_LEGAL_EMAIL?: string;
+  /** Optional second contact, shown as a phone number. */
+  readonly VITE_LEGAL_PHONE?: string;
 }
 
 interface ImportMeta {

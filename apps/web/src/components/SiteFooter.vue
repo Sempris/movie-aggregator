@@ -46,11 +46,22 @@ const hasSupportLink = buyMeACoffeeUrl() !== null;
         >
         API.
       </p>
-      <p v-if="analyticsEnabled()">
-        <button type="button" class="underline underline-offset-2" @click="reopenConsent">
+      <nav aria-label="Legal" class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink">
+        <RouterLink :to="{ name: 'legal-notice' }" class="underline underline-offset-4"
+          >Legal notice (Impressum)</RouterLink
+        >
+        <RouterLink :to="{ name: 'privacy' }" class="underline underline-offset-4"
+          >Privacy policy (Datenschutz)</RouterLink
+        >
+        <button
+          v-if="analyticsEnabled()"
+          type="button"
+          class="underline underline-offset-4"
+          @click="reopenConsent"
+        >
           Cookie settings
         </button>
-      </p>
+      </nav>
     </div>
   </footer>
 </template>
