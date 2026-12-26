@@ -24,7 +24,17 @@ const logger = LoggerModule.forRootAsync({
   useFactory: (env: Env) => ({
     pinoHttp: {
       level: env.LOG_LEVEL,
-      redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+      redact: [
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+        // Visitors' IP addresses stay out of the logs: the privacy policy says so.
+        'req.headers["x-forwarded-for"]',
+        'req.headers["x-real-ip"]',
+        'req.headers.forwarded',
+        'req.remoteAddress',
+        'req.remotePort',
+      ],
       autoLogging: { ignore: (req) => req.url === '/health' },
       ...(env.NODE_ENV === 'development'
         ? {

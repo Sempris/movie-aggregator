@@ -4,7 +4,11 @@ map $http_x_forwarded_proto $forwarded_proto {
   ''      $scheme;
 }
 
+# No IP addresses in the access log: the privacy policy says so (apps/web/src/components/legal).
+log_format no_ip '$time_iso8601 "$request" $status $body_bytes_sent $request_time';
+
 server {
+  access_log /var/log/nginx/access.log no_ip;
   listen 80;
   server_name _;
   root /usr/share/nginx/html;
