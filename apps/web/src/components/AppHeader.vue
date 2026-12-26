@@ -71,6 +71,14 @@ const lamps = computed(() =>
       </div>
 
       <div class="ml-auto flex items-center gap-2">
+        <RouterLink
+          :to="{ name: 'guide' }"
+          class="flex h-10 items-center rounded-sm bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+          data-testid="open-guide"
+        >
+          <span class="sr-only sm:not-sr-only">Movie&nbsp;</span>
+          <span class="sm:lowercase">Guide</span>
+        </RouterLink>
         <span class="hidden sm:contents"><BuyMeACoffeeButton compact /></span>
         <button
           type="button"

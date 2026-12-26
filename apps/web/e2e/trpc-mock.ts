@@ -278,5 +278,21 @@ export const defaultHandlers: Record<string, Handler> = {
     results: [],
     origin: 'tmdb',
   }),
+  'movies.guide': (input) => ({
+    movies: [
+      {
+        movie: fixtureMovie,
+        matchesAll: true,
+        runtimeMinutes: 118,
+        fsk: '12',
+        tags: [{ tmdbId: 501, name: 'lighthouse' }],
+        streamOn: fixtureMovie.watchDe!.stream,
+      },
+    ],
+    page: (input as { page?: number }).page ?? 1,
+    totalPages: 1,
+    totalResults: 1,
+    dropped: [],
+  }),
   'auth.refresh': () => null,
 };

@@ -2,6 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   type BrowsePersonDto,
   type DiscoverMoviesInput,
+  type GuideDropped,
+  type GuideInput,
+  type GuideMovieDto,
+  type GuideResultDto,
   type PersonRoleFilter,
   type MovieByTmdbIdInput,
   type MovieDetailDto,
@@ -24,10 +28,27 @@ import { RedisService } from '../core/redis.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { AdapterRegistry } from '../sources/adapter-registry';
 import { TmdbAdapter } from '../sources/tmdb/tmdb.adapter';
-import { TmdbClient, type TmdbPersonMovieCredit, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
+import {
+  TmdbClient,
+  type TmdbMovieSummary,
+  type TmdbPage,
+  type TmdbPersonMovieCredit,
+  tmdbImageUrl,
+} from '../sources/tmdb/tmdb.client';
 import type { MoviesApi, Viewer } from '../trpc/deps';
 import { discoverParams, personRoles, rankPersonMovies } from './discover-params';
+import {
+  GUIDE_MIN_MATCHES,
+  GUIDE_VOTE_TIERS,
+  fitsGuide,
+  guideAttempts,
+  guideDiscoverParams,
+  guideProviderIds,
+  guideTagIds,
+  interleave,
+} from './guide-query';
 import { toDetailDto, toSummaryDto } from './movie-mapper';
+import { toWatchProvidersDto } from './watch-platforms';
 
 const SEARCH_CACHE_SECONDS = 6 * 3600;
 /** Top search results get their missing ratings fetched in the background. */
@@ -46,6 +67,21 @@ interface CachedDiscover extends CachedSearch {
 const MAX_PAGES = 50;
 /** Theme and person names rarely change. */
 const LOOKUP_CACHE_SECONDS = 7 * 24 * 3600;
+
+const GUIDE_PAGE_SIZE = 20;
+/** Details fetched at once for a guide page; TMDB allows ~40 requests a second. */
+const GUIDE_DETAILS_CONCURRENCY = 8;
+/** Platform logos per movie when the visitor didn't name any services. */
+const GUIDE_MAX_PLATFORMS = 3;
+
+interface CachedGuidePage {
+  movieIds: string[];
+  /** With something in `dropped`: the few movies that matched every answer. */
+  exactIds: string[];
+  totalPages: number;
+  totalResults: number | null;
+  dropped: GuideDropped[];
+}
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -413,6 +449,153 @@ export class MoviesService implements MoviesApi {
       roles,
       role,
     };
+  }
+
+  /**
+   * The movie guide's results: TMDB's catalog filtered by the visitor's answers. When too few
+   * movies match, it leaves out the least important answers and says which.
+   */
+  async guide(input: GuideInput, _viewer: Viewer): Promise<GuideResultDto> {
+    const now = new Date();
+    let found: CachedGuidePage;
+    try {
+      found = await this.guidePage(input, now);
+    } catch (error) {
+      this.logger.warn({ err: errorMessage(error) }, 'Movie guide lookup failed');
+      throw new TRPCError({
+        code: 'SERVICE_UNAVAILABLE',
+        message: "The movie catalog can't be reached right now. Try again in a moment.",
+      });
+    }
+    const definitions = await this.sources.definitions();
+    let movies = await this.cache.getMany(found.movieIds);
+    if ((await this.prefetch([...movies.values()], now)) > 0) {
+      movies = await this.cache.getMany(found.movieIds);
+    }
+    const tagIds = guideTagIds(input);
+    const exact = new Set(found.exactIds);
+    const providerIds = new Set(guideProviderIds(input));
+    return {
+      page: input.page,
+      totalPages: found.totalPages,
+      totalResults: found.totalResults,
+      dropped: found.dropped,
+      movies: found.movieIds.flatMap((id): GuideMovieDto[] => {
+        const movie = movies.get(id);
+        if (!movie) return [];
+        const watch = toWatchProvidersDto(movie.germany, movie.tmdbId);
+        const streams = [...(watch?.stream ?? []), ...(watch?.free ?? [])];
+        return [
+          {
+            movie: toSummaryDto(movie, definitions, now),
+            matchesAll: found.dropped.length === 0 || exact.has(id),
+            runtimeMinutes: movie.runtimeMinutes,
+            fsk: movie.germany?.fsk ?? null,
+            tags: (movie.themes ?? [])
+              .filter((theme) => tagIds.has(theme.id))
+              .map((theme) => ({ tmdbId: theme.id, name: theme.name })),
+            streamOn:
+              providerIds.size > 0
+                ? streams.filter((offer) => providerIds.has(offer.providerId))
+                : streams.slice(0, GUIDE_MAX_PLATFORMS),
+          },
+        ];
+      }),
+    };
+  }
+
+  private async guidePage(input: GuideInput, now: Date): Promise<CachedGuidePage> {
+    const { page, services, ...answers } = input;
+    const key = [
+      'guide:tmdb:v1',
+      isoDay(now),
+      ...(['who', 'mood', 'kind', 'story', 'style', 'length', 'era'] as const).map(
+        (question) => answers[question] ?? '-',
+      ),
+      [...(services ?? [])].sort().join('+') || '-',
+      page,
+    ].join(':');
+    const cached = await this.redis.client.get(key).catch(() => null);
+    if (cached) return JSON.parse(cached) as CachedGuidePage;
+
+    // Later pages must search the way page 1 did, whatever it had to leave out.
+    const first = page > 1 ? await this.guidePage({ ...input, page: 1 }, now) : null;
+    const attempts = guideAttempts(input).filter(
+      (attempt) => !first || attempt.dropped.length === first.dropped.length,
+    );
+    let exactIds = first?.exactIds ?? [];
+    let value: CachedGuidePage | null = null;
+    for (const attempt of attempts) {
+      const found = await this.searchGuide(attempt.input, now);
+      if (!first && attempt.dropped.length === 0) exactIds = found.movieIds;
+      value = { ...found, exactIds: [], dropped: attempt.dropped };
+      if ((found.totalResults ?? found.movieIds.length) >= GUIDE_MIN_MATCHES) break;
+    }
+    if (!value) throw new Error('The guide had nothing to search for');
+    if (value.dropped.length > 0) {
+      // Whatever matched every answer opens the list, once.
+      const others = value.movieIds.filter((id) => !exactIds.includes(id));
+      value = { ...value, exactIds, movieIds: first ? others : [...exactIds, ...others] };
+    }
+    await this.redis.client
+      .set(key, JSON.stringify(value), 'EX', SEARCH_CACHE_SECONDS)
+      .catch(() => undefined);
+    return value;
+  }
+
+  private async searchGuide(
+    input: GuideInput,
+    now: Date,
+  ): Promise<Omit<CachedGuidePage, 'dropped' | 'exactIds'>> {
+    const kinds = guideDiscoverParams(input, now, GUIDE_VOTE_TIERS[0].minVotes).length;
+    // One kind pages through TMDB's list; several share one pool made of each kind's best.
+    const search = { ...input, page: kinds > 1 ? 1 : input.page };
+    let responses: Array<TmdbPage<TmdbMovieSummary>> = [];
+    for (const { minVotes, enough } of GUIDE_VOTE_TIERS) {
+      responses = await Promise.all(
+        guideDiscoverParams(search, now, minVotes).map((params) => this.tmdb.discover(params)),
+      );
+      if (responses.reduce((sum, response) => sum + response.total_results, 0) >= enough) break;
+    }
+    const pool = interleave(responses.map((response) => response.results));
+    const slice =
+      kinds > 1
+        ? pool.slice((input.page - 1) * GUIDE_PAGE_SIZE, input.page * GUIDE_PAGE_SIZE)
+        : pool;
+    const ids = await this.repository.upsertFromTmdbSummaries(slice, now);
+    await this.cache.invalidate(ids);
+    const movies = await this.withDetails([...(await this.cache.getMany(ids)).values()], now);
+    const fitting = new Set(
+      movies.filter((movie) => fitsGuide(movie, input)).map((movie) => movie.id),
+    );
+    const movieIds = ids.filter((id) => fitting.has(id));
+    const totalPages =
+      kinds > 1
+        ? Math.ceil(pool.length / GUIDE_PAGE_SIZE)
+        : Math.min(responses[0]!.total_pages, MAX_PAGES);
+    return {
+      movieIds,
+      totalPages,
+      // On a single page the exact number is known; otherwise TMDB's count is close enough.
+      totalResults:
+        totalPages <= 1 ? movieIds.length : kinds > 1 ? null : responses[0]!.total_results,
+    };
+  }
+
+  /** Fetches TMDB details for the movies that lack them, so length, FSK and offers can be checked. */
+  private async withDetails(movies: readonly CachedMovie[], now: Date): Promise<CachedMovie[]> {
+    const result = [...movies];
+    const missing = result.flatMap((movie, index) =>
+      movie.detailsFetchedAt && movie.germany && movie.themes ? [] : [index],
+    );
+    const worker = async () => {
+      for (let index = missing.shift(); index !== undefined; index = missing.shift()) {
+        const movie = result[index]!;
+        result[index] = (await this.importDetails(movie.tmdbId, movie, now)) ?? movie;
+      }
+    };
+    await Promise.all(Array.from({ length: GUIDE_DETAILS_CONCURRENCY }, worker));
+    return result;
   }
 
   private async discoverTmdb(input: DiscoverMoviesInput, now: Date): Promise<CachedDiscover> {

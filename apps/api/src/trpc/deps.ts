@@ -6,6 +6,8 @@
 import type {
   AuthSessionDto,
   DiscoverMoviesInput,
+  GuideInput,
+  GuideResultDto,
   LoginInput,
   MovieByTmdbIdInput,
   MovieDetailDto,
@@ -42,6 +44,8 @@ export interface MoviesApi {
   search(input: SearchMoviesInput, viewer: Viewer): Promise<MovieSearchDto>;
   /** TMDB's catalog filtered by genre and/or decade, top rated or most popular first. */
   discover(input: DiscoverMoviesInput, viewer: Viewer): Promise<MovieDiscoverDto>;
+  /** Movies that fit the visitor's answers in the movie guide. */
+  guide(input: GuideInput, viewer: Viewer): Promise<GuideResultDto>;
   getById(input: MovieByTmdbIdInput, viewer: Viewer): Promise<MovieDetailDto>;
   trending(): Promise<MovieListDto>;
   popular(): Promise<MovieListDto>;

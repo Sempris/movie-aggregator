@@ -55,6 +55,41 @@ describe('TmdbClient', () => {
     expect(fetchFn).toHaveBeenCalledOnce();
   });
 
+  it('passes the movie guide filters to discover', async () => {
+    const fetchFn = mockFetch([
+      { match: () => true, body: { page: 1, results: [], total_pages: 0, total_results: 0 } },
+    ]);
+    await new TmdbClient('k', fetchFn).discover({
+      genres: { match: 'any', ids: [53, 28] },
+      withoutGenreIds: [10751],
+      anyKeywordIds: [470, 5265],
+      withoutKeywordIds: [9715],
+      minRuntimeMinutes: 60,
+      maxRuntimeMinutes: 105,
+      maxFsk: '0',
+      streamingInGermanyOn: [8, 1796],
+      releasedBefore: '2026-12-26',
+      sort: 'top',
+      minVotes: 300,
+      page: 2,
+    });
+    const url = new URL(String(fetchFn.mock.calls[0]![0]));
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      with_genres: '53|28',
+      without_genres: '10751',
+      with_keywords: '470|5265',
+      without_keywords: '9715',
+      'with_runtime.gte': '60',
+      'with_runtime.lte': '105',
+      certification_country: 'DE',
+      'certification.lte': '0',
+      watch_region: 'DE',
+      with_watch_providers: '8|1796',
+      with_watch_monetization_types: 'flatrate|free|ads',
+      page: '2',
+    });
+  });
+
   it('returns null for unknown titles and rejects bad keys permanently', async () => {
     const notFound = mockFetch([
       { match: () => true, status: 404, body: { status_message: 'not found' } },
@@ -215,6 +250,26 @@ describe('Germany: FSK rating and where to watch', () => {
     expect(fskFromTmdb(details.release_dates?.results)).toBe('16');
     expect(fskFromTmdb([{ iso_3166_1: 'DE', release_dates: [{ certification: 'R' }] }])).toBe(null);
     expect(fskFromTmdb(undefined)).toBe(null);
+  });
+
+  it('ignores the lower ratings of TV airings when a cinema or disc release has one', () => {
+    const release = (certification: string, release_date: string, type: number) => ({
+      certification,
+      release_date,
+      type,
+    });
+    const german = (...release_dates: ReturnType<typeof release>[]) =>
+      fskFromTmdb([{ iso_3166_1: 'DE', release_dates }]);
+    // Parasite: FSK 16, shown by Arte as 12 (once as TV, once as digital).
+    expect(
+      german(
+        release('16', '2019-10-17', 3),
+        release('16', '2020-03-05', 5),
+        release('12', '2022-05-15', 6),
+        release('12', '2026-06-10', 4),
+      ),
+    ).toBe('16');
+    expect(german(release('12', '2022-05-15', 4))).toBe('12');
   });
 
   it('keeps German offers in display order, each platform once per group', () => {
