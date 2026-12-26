@@ -212,7 +212,8 @@ export class RatingsRepository {
   }
 
   /**
-   * Titles whose TMDB details were stored before cast, crew and themes were (credits or themes NULL),
+   * Titles whose TMDB details were stored before cast, crew, themes, the FSK rating and German
+   * offers were (credits, themes or germany NULL),
    * most relevant first: recently viewed, then popular. Skips titles TMDB was asked about since
    * `attemptCutoff`, or that TMDB doesn't know, so nothing is fetched in a loop.
    */
@@ -221,7 +222,7 @@ export class RatingsRepository {
       SELECT m.id
       FROM movies m
       LEFT JOIN movie_provider_sync s ON s.movie_id = m.id AND s.provider = 'tmdb'
-      WHERE (m.credits IS NULL OR m.themes IS NULL)
+      WHERE (m.credits IS NULL OR m.themes IS NULL OR m.germany IS NULL)
         AND m.details_fetched_at IS NOT NULL
         AND (s.status IS NULL OR s.status = 'ok')
         AND (s.last_attempt_at IS NULL OR s.last_attempt_at < ${attemptCutoff})
@@ -340,10 +341,11 @@ export class RatingsRepository {
     patch: MovieMetadataPatch,
     detailsFetchedAt: Date | null,
   ): Promise<void> {
-    const { imdbId, credits, themes, ...rest } = patch;
+    const { imdbId, credits, themes, germany, ...rest } = patch;
     const update: Prisma.MovieUpdateInput = definedOnly(rest);
     if (credits) update.credits = credits as unknown as Prisma.InputJsonValue;
     if (themes) update.themes = themes as unknown as Prisma.InputJsonValue;
+    if (germany) update.germany = germany as unknown as Prisma.InputJsonValue;
     if (detailsFetchedAt) update.detailsFetchedAt = detailsFetchedAt;
 
     if (imdbId) {

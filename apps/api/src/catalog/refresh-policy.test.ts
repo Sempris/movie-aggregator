@@ -71,6 +71,7 @@ describe('on-demand fetch decisions', () => {
       detailsFetchedAt: hoursAgo(1).toISOString(),
       credits: { directors: [], writers: [], music: [], cinematography: [], cast: [] },
       themes: [],
+      germany: { fsk: null, link: null, stream: [], free: [], rentOrBuy: [] },
       syncs: [
         {
           provider: 'tmdb' as const,
@@ -141,6 +142,7 @@ describe('on-demand fetch decisions', () => {
 });
 
 describe('credits backfill', () => {
+  const noOffers = { fsk: null, link: null, stream: [], free: [], rentOrBuy: [] };
   const tmdbOk = (lastAttemptAt: Date) => ({
     provider: 'tmdb' as const,
     status: 'ok' as const,
@@ -154,11 +156,13 @@ describe('credits backfill', () => {
     lastAttemptAt: Date,
     status = 'ok',
     themes: CachedMovie['themes'] = [],
+    germany: CachedMovie['germany'] = noOffers,
   ) => ({
     imdbId: 'tt0137523',
     detailsFetchedAt: hoursAgo(48).toISOString(),
     credits,
     themes,
+    germany,
     syncs: [{ ...tmdbOk(lastAttemptAt), status } as CachedMovie['syncs'][number]],
   });
   const empty = { directors: [], writers: [], music: [], cinematography: [], cast: [] };
@@ -170,6 +174,10 @@ describe('credits backfill', () => {
     expect(providersNeedingFetch(movie(empty, hoursAgo(48), 'ok', null), ['tmdb'], now)).toEqual([
       'tmdb',
     ]);
+    // Credits and themes stored, but not yet the FSK rating and German offers.
+    expect(
+      providersNeedingFetch(movie(empty, hoursAgo(48), 'ok', [], null), ['tmdb'], now),
+    ).toEqual(['tmdb']);
   });
 
   it('not when credits are stored (even empty), tried in the last hour, or TMDB lacks the title', () => {
@@ -180,5 +188,36 @@ describe('credits backfill', () => {
     expect(
       providersNeedingFetch(movie(undefined, hoursAgo(48), 'not_found'), ['tmdb'], now),
     ).toEqual([]);
+  });
+});
+
+describe('awards backfill', () => {
+  const movie = (awards: string | null | undefined, lastAttemptAt = hoursAgo(2)) => ({
+    imdbId: 'tt1375666',
+    detailsFetchedAt: hoursAgo(48).toISOString(),
+    awards,
+    syncs: [
+      {
+        provider: 'omdb' as const,
+        status: 'ok' as const,
+        queuedAt: null,
+        lastAttemptAt: lastAttemptAt.toISOString(),
+        lastSuccessAt: lastAttemptAt.toISOString(),
+        lastError: null,
+      },
+    ],
+  });
+
+  it('asks OMDb again when a title rated before awards were stored is opened', () => {
+    expect(providersNeedingFetch(movie(null), ['omdb'], now, true)).toEqual(['omdb']);
+    expect(providersNeedingFetch(movie(undefined), ['omdb'], now, true)).toEqual(['omdb']);
+  });
+
+  it('not for lists, known awards, titles without any, or right after a fetch', () => {
+    expect(providersNeedingFetch(movie(null), ['omdb'], now)).toEqual([]);
+    expect(providersNeedingFetch(movie('Won 4 Oscars.'), ['omdb'], now, true)).toEqual([]);
+    expect(providersNeedingFetch(movie(''), ['omdb'], now, true)).toEqual([]);
+    const justNow = new Date(now.getTime() - 60_000);
+    expect(providersNeedingFetch(movie(null, justNow), ['omdb'], now, true)).toEqual([]);
   });
 });

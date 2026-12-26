@@ -1,4 +1,5 @@
 import { parseStoredCredits, parseStoredThemes } from './credits';
+import { parseStoredGermany } from './germany';
 import { Injectable, Logger } from '@nestjs/common';
 import { type ProviderSyncStatus, isProviderId, isSourceId } from '@ratemix/shared';
 import { errorMessage } from '../common/errors';
@@ -120,6 +121,8 @@ export class MovieCacheService {
       trailerName: row.trailerName,
       credits: parseStoredCredits(row.credits),
       themes: parseStoredThemes(row.themes),
+      germany: parseStoredGermany(row.germany),
+      awards: row.awards,
       detailsFetchedAt: iso(row.detailsFetchedAt),
       ratings: row.ratings.flatMap((rating) =>
         isSourceId(rating.sourceId)

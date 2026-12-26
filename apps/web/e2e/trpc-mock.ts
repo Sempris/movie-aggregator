@@ -220,6 +220,40 @@ export const fixtureMovie: MovieDetailDto = {
     { tmdbId: 501, name: 'lighthouse' },
     { tmdbId: 502, name: 'coming of age' },
   ],
+  fsk: '12',
+  awards: {
+    headline: 'Won 2 Oscars',
+    headlineWon: true,
+    wins: 41,
+    nominations: 1,
+    text: 'Won 2 Oscars. 41 wins & 1 nomination total',
+  },
+  watchDe: {
+    stream: [
+      {
+        providerId: 8,
+        name: 'Netflix',
+        logoUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="red"/></svg>')}`,
+        url: 'https://www.netflix.com/de/',
+      },
+    ],
+    free: [],
+    rentOrBuy: [
+      {
+        providerId: 2,
+        name: 'Apple TV Store',
+        logoUrl: null,
+        url: 'https://tv.apple.com/de',
+      },
+      {
+        providerId: 99999,
+        name: 'Some New Service',
+        logoUrl: null,
+        url: 'https://www.themoviedb.org/movie/1001/watch?locale=DE',
+      },
+    ],
+    overviewUrl: 'https://www.themoviedb.org/movie/1001/watch?locale=DE',
+  },
 };
 
 export const defaultHandlers: Record<string, Handler> = {

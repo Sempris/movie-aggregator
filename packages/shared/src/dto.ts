@@ -53,6 +53,55 @@ export interface MovieDetailDto extends MovieSummaryDto {
   credits: CreditsDto | null;
   /** TMDB keywords ("themes"), e.g. "time travel"; each opens a list of movies with that theme. */
   themes: ThemeDto[];
+  /** German age rating (FSK); null when TMDB has none for Germany or hasn't been asked yet. */
+  fsk: FskRating | null;
+  /** Where to watch in Germany; null until TMDB has been asked for this title. */
+  watchDe: WatchProvidersDto | null;
+  /** Awards as IMDb lists them (via OMDb); null when there are none. */
+  awards: AwardsDto | null;
+}
+
+export interface AwardsDto {
+  /** The headline award, e.g. "Won 4 Oscars" or "Nominated for 1 Golden Globe". */
+  headline: string | null;
+  /** Whether the headline award was won or only nominated. */
+  headlineWon: boolean;
+  /** All wins and (further) nominations; null when IMDb gives no count. */
+  wins: number | null;
+  nominations: number | null;
+  /** IMDb's summary as it came, for text that doesn't follow the usual pattern. */
+  text: string;
+}
+
+/** FSK age ratings, the German counterpart to MPAA ratings. */
+export const FSK_RATINGS = ['0', '6', '12', '16', '18'] as const;
+export type FskRating = (typeof FSK_RATINGS)[number];
+
+export function isFskRating(value: unknown): value is FskRating {
+  return typeof value === 'string' && (FSK_RATINGS as readonly string[]).includes(value);
+}
+
+export interface WatchOfferDto {
+  /** TMDB watch-provider ID. */
+  providerId: number;
+  name: string;
+  logoUrl: string | null;
+  /**
+   * The platform's home page when RateMix knows it, otherwise TMDB's overview of where to watch
+   * this title. TMDB's API has no links to the title on each platform.
+   */
+  url: string;
+}
+
+/** Streaming, free and rental offers in one country, as TMDB gets them from JustWatch. */
+export interface WatchProvidersDto {
+  /** Included with a subscription. */
+  stream: WatchOfferDto[];
+  /** Free, with or without ads. */
+  free: WatchOfferDto[];
+  rentOrBuy: WatchOfferDto[];
+  /** TMDB's page listing every offer for this title in the country. */
+  overviewUrl: string | null;
 }
 
 export interface PersonDto {
