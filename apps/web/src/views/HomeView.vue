@@ -123,6 +123,25 @@ const catalogMissing = computed(
         </div>
       </section>
 
+      <section
+        class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-md border border-seam bg-strip p-5 sm:p-6"
+        aria-labelledby="guide-heading"
+        data-testid="guide-banner"
+      >
+        <div class="flex max-w-2xl flex-col gap-1">
+          <h2 id="guide-heading" class="display-condensed text-2xl">Not sure what to watch?</h2>
+          <p class="text-ink-2">
+            Answer a few quick questions about your mood, your time and your streaming services, and
+            get a list of movies that fit.
+          </p>
+        </div>
+        <RouterLink
+          :to="{ name: 'guide' }"
+          class="rounded-sm bg-accent px-5 py-2.5 font-semibold text-on-accent hover:bg-accent-hover"
+          >Find a movie</RouterLink
+        >
+      </section>
+
       <MovieRail
         title="Trending today"
         :movies="trending.movies.value"

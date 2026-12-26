@@ -199,6 +199,10 @@ request. Guests keep preferences in `localStorage`; signed-in users sync them (d
   every 24 h (all configurable). Only titles someone viewed in the last 30 days or that are on a list are
   refreshed, so the budget isn't spent on search results nobody opened.
 - **Catalog sync:** every 6 hours the worker pulls TMDB's trending and popular lists.
+- **Movie guide (`/guide`):** the questions and their order live in `packages/shared/src/guide.ts`; what each
+  answer searches for on TMDB (genres, theme tags, FSK limit, German streaming services) is in
+  `apps/api/src/movies/guide-query.ts`. When too few movies match, it leaves out the release years, length and
+  kind, in that order, and says so. The age limit and the chosen services always apply.
 - **OMDb quota:** an atomic Redis counter enforces `OMDB_DAILY_LIMIT` (default 950, leaving headroom below
   1,000). Background work may use only `OMDB_SCHEDULED_SHARE` (70%) of it and is spread evenly over the day,
   which keeps budget available for titles people open late in the day. If OMDb itself reports the limit, the

@@ -130,6 +130,18 @@ export interface TmdbDiscoverParams {
   sort: 'top' | 'popular';
   minVotes: number;
   page: number;
+  /** Movies in all (or any) of these genres; `genreId` must be unset. */
+  genres?: { match: 'all' | 'any'; ids: readonly number[] };
+  withoutGenreIds?: readonly number[];
+  /** Movies with at least one of these keywords; `keywordId` must be unset. */
+  anyKeywordIds?: readonly number[];
+  withoutKeywordIds?: readonly number[];
+  minRuntimeMinutes?: number;
+  maxRuntimeMinutes?: number;
+  /** Highest German age rating. Movies without one are left out. */
+  maxFsk?: FskRating;
+  /** Included with a subscription or free on one of these platforms in Germany. */
+  streamingInGermanyOn?: readonly number[];
 }
 
 export type TmdbImageSize = 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
@@ -231,16 +243,30 @@ export function themesFromTmdb(keywords: NonNullable<TmdbMovieDetails['keywords'
   return uniquePeople(themes, MAX_THEMES);
 }
 
+/** Premiere, cinema and disc releases carry the FSK's own label. */
+const LABELLED_RELEASE_TYPES = new Set([1, 2, 3, 5]);
+
 /**
- * The FSK rating of the most recent German release that has one: titles are sometimes re-rated
- * for later releases (an 18 becoming a 16), and the newest rating is the one that applies now.
+ * The FSK rating of the most recent German cinema or disc release that has one: titles are
+ * sometimes re-rated for later releases (an 18 becoming a 16), and the newest rating is the one
+ * that applies now. Streaming and TV entries only count when there is nothing else, because they
+ * often hold the channel's own rating (Arte lists films rated 16 as 12).
  */
 export function fskFromTmdb(releases: TmdbCountryReleases[] | undefined): FskRating | null {
   const german = releases?.find((country) => country.iso_3166_1 === 'DE');
-  const rated = (german?.release_dates ?? [])
-    .map((release) => ({ fsk: release.certification?.trim(), date: release.release_date ?? '' }))
-    .filter((release): release is { fsk: FskRating; date: string } => isFskRating(release.fsk))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const rated = (german?.release_dates ?? []).flatMap((release) => {
+    const fsk = release.certification?.trim();
+    return isFskRating(fsk)
+      ? [
+          {
+            fsk,
+            date: release.release_date ?? '',
+            labelled: LABELLED_RELEASE_TYPES.has(release.type ?? 0),
+          },
+        ]
+      : [];
+  });
+  rated.sort((a, b) => Number(b.labelled) - Number(a.labelled) || b.date.localeCompare(a.date));
   return rated[0]?.fsk ?? null;
 }
 
@@ -382,6 +408,28 @@ export class TmdbClient {
     if (params.genreId) query['with_genres'] = String(params.genreId);
     if (params.keywordId) query['with_keywords'] = String(params.keywordId);
     if (params.releasedAfter) query['primary_release_date.gte'] = params.releasedAfter;
+    // TMDB reads "," as "and", "|" as "or".
+    if (params.genres?.ids.length) {
+      query['with_genres'] = params.genres.ids.join(params.genres.match === 'all' ? ',' : '|');
+    }
+    if (params.withoutGenreIds?.length) {
+      query['without_genres'] = params.withoutGenreIds.join(',');
+    }
+    if (params.anyKeywordIds?.length) query['with_keywords'] = params.anyKeywordIds.join('|');
+    if (params.withoutKeywordIds?.length) {
+      query['without_keywords'] = params.withoutKeywordIds.join(',');
+    }
+    if (params.minRuntimeMinutes) query['with_runtime.gte'] = String(params.minRuntimeMinutes);
+    if (params.maxRuntimeMinutes) query['with_runtime.lte'] = String(params.maxRuntimeMinutes);
+    if (params.maxFsk) {
+      query['certification_country'] = 'DE';
+      query['certification.lte'] = params.maxFsk;
+    }
+    if (params.streamingInGermanyOn?.length) {
+      query['watch_region'] = 'DE';
+      query['with_watch_providers'] = params.streamingInGermanyOn.join('|');
+      query['with_watch_monetization_types'] = 'flatrate|free|ads';
+    }
     const body = await this.get<TmdbPage<TmdbMovieSummary>>('/discover/movie', query);
     return body ?? { page: params.page, results: [], total_pages: 0, total_results: 0 };
   }

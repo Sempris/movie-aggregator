@@ -1,5 +1,6 @@
 import type { BrowseSort, MovieDiscoverDto, PersonRoleFilter } from '@ratemix/shared';
-import { computed, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
+import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
+import { usePendingPoll } from '@/composables/usePendingPoll';
 import { describeError, isTrpcError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
 
@@ -35,25 +36,16 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
   const person = ref<MovieDiscoverDto['person']>(null);
   let latest = 0;
 
-  // While cards wait for sources to be fetched, check back every few seconds (like a movie page)
-  // so their dots and scores fill in without a reload. Stops after about a minute.
-  const POLL_INTERVAL_MS = 4000;
-  const MAX_POLLS = 15;
-  let pollTimer: ReturnType<typeof setTimeout> | undefined;
-  let polls = 0;
-
-  function schedulePoll() {
-    clearTimeout(pollTimer);
-    if (polls >= MAX_POLLS || !movies.value.some((movie) => movie.ratingsPending)) return;
-    pollTimer = setTimeout(() => void refreshLoaded(), POLL_INTERVAL_MS);
-  }
+  const poll = usePendingPoll(
+    () => movies.value.some((movie) => movie.ratingsPending),
+    refreshLoaded,
+  );
 
   /** Re-reads the pages already shown; the server answers them from its cache. */
   async function refreshLoaded() {
     const current = toValue(filter);
     if (!current || status.value !== 'ready') return;
     const requestId = latest;
-    polls += 1;
     try {
       for (let loaded = 1; loaded <= page.value; loaded += 1) {
         const response = await trpc.movies.discover.query({ ...current, page: loaded });
@@ -63,10 +55,8 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
     } catch {
       // A failed check isn't worth an error message; the next one may succeed.
     }
-    if (requestId === latest) schedulePoll();
+    if (requestId === latest) poll.schedule();
   }
-
-  onScopeDispose(() => clearTimeout(pollTimer));
 
   async function fetchPage(next: number) {
     const current = toValue(filter);
@@ -90,7 +80,7 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
       theme.value = response.theme;
       person.value = response.person;
       status.value = 'ready';
-      schedulePoll();
+      poll.schedule();
     } catch (caught) {
       if (requestId !== latest) return;
       error.value = describeError(caught, 'This list could not be loaded.');
@@ -106,8 +96,7 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
   watch(
     () => JSON.stringify(toValue(filter)),
     () => {
-      clearTimeout(pollTimer);
-      polls = 0;
+      poll.reset();
       notFound.value = false;
       theme.value = null;
       person.value = null;

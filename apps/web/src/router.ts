@@ -38,6 +38,7 @@ export const router = createRouter({
       component: () => import('./views/BrowseView.vue'),
       props: (route) => ({ person: Number(route.params['id']) }),
     },
+    { path: '/guide', name: 'guide', component: () => import('./views/GuideView.vue') },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },
     { path: '/signin', name: 'signin', component: () => import('./views/SignInView.vue') },
     {

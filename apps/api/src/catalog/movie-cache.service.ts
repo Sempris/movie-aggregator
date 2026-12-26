@@ -7,7 +7,8 @@ import { PrismaService } from '../core/prisma.service';
 import { RedisService } from '../core/redis.service';
 import type { CachedMovie } from './cached-movie';
 
-const MOVIE_KEY = (id: string) => `movie:v1:${id}`;
+/** Raise the version when stored snapshots must not be reused (v2: FSK ratings were refetched). */
+const MOVIE_KEY = (id: string) => `movie:v2:${id}`;
 const TMDB_KEY = (tmdbId: number) => `movie:tmdb:${tmdbId}`;
 /** Memory safety net only; freshness comes from invalidation on every ingestion write. */
 const SAFETY_TTL_SECONDS = 7 * 24 * 3600;
