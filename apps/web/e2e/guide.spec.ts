@@ -72,7 +72,10 @@ test.describe('movie guide', () => {
     await answer(page, 'Real actors');
     await answer(page, 'Anywhere');
     await expect(heading(page)).toHaveText('Movies for you');
-    expect(requests).toEqual([{ who: 'kids', story: 'animals', style: 'real', page: 1 }]);
+    // The heading shows while the movies are still loading, so wait for the request itself.
+    await expect
+      .poll(() => requests)
+      .toEqual([{ who: 'kids', story: 'animals', style: 'real', page: 1 }]);
 
     await page.goto('/guide?who=teens');
     await expect(page.getByRole('button', { name: /^Laugh/ })).toBeVisible();
@@ -93,7 +96,9 @@ test.describe('movie guide', () => {
     await expect(heading(page)).toHaveText('New or old?');
     await answer(page, 'Before 2000');
     await expect(heading(page)).toHaveText('Movies for you');
-    expect(requests.at(-1)).toMatchObject({ mood: 'think', era: 'classic', length: 'short' });
+    await expect
+      .poll(() => requests.at(-1))
+      .toMatchObject({ mood: 'think', era: 'classic', length: 'short' });
 
     // Another mood has other kinds, so only that question comes back.
     await page.getByTestId('guide-answers').getByRole('button', { name: /^Mood/ }).click();

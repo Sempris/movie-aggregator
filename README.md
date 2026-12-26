@@ -280,6 +280,9 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full u
 **Visitor statistics** (self-hosted Umami, no cookies or consent banner): see
 [docs/visitor-stats.md](docs/visitor-stats.md).
 
+**Legal notice and privacy policy** (German and English, your details come from `.env`): see
+[docs/legal-pages.md](docs/legal-pages.md).
+
 **Everything in Docker** (production-like, on one machine; not for a public server as is, because Postgres and
 Redis ports are published with default passwords):
 
