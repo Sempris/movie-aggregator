@@ -27,10 +27,10 @@ export interface OmdbResponse {
   Awards?: string;
 }
 
-/** IMDb's awards summary, or null when the title has none. */
-export function parseOmdbAwards(body: OmdbResponse): string | null {
+/** IMDb's awards summary, or "" when the title has none (null in the database means "not asked"). */
+export function parseOmdbAwards(body: OmdbResponse): string {
   const awards = body.Awards?.trim();
-  return awards && awards !== 'N/A' ? awards.slice(0, 300) : null;
+  return awards && awards !== 'N/A' ? awards.slice(0, 300) : '';
 }
 
 type OmdbSourceId = 'imdb' | 'rotten_tomatoes' | 'metacritic';

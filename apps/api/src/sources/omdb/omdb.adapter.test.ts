@@ -83,7 +83,7 @@ describe('OmdbAdapter', () => {
     const none = adapterWith({ Response: 'True', imdbRating: '6.1', Awards: 'N/A' });
     await expect(none.adapter.fetchRatings(movie, { trigger: 'on_demand' })).resolves.toMatchObject(
       {
-        metadata: { awards: null },
+        metadata: { awards: '' },
       },
     );
   });

@@ -41,12 +41,12 @@ export class IngestionService {
    * can show "ratings loading". Returns the providers that were requested.
    */
   async ensureRatings(
-    movie: Pick<CachedMovie, 'id' | 'imdbId' | 'detailsFetchedAt' | 'syncs'>,
+    movie: Pick<CachedMovie, 'id' | 'imdbId' | 'detailsFetchedAt' | 'syncs' | 'awards'>,
     trigger: JobTrigger,
     now = new Date(),
   ): Promise<ProviderId[]> {
     const configured = this.registry.configured().map((adapter) => adapter.providerId);
-    const needed = providersNeedingFetch(movie, configured, now);
+    const needed = providersNeedingFetch(movie, configured, now, trigger === 'on_demand');
     if (needed.length === 0) return [];
 
     const { immediate, followUps } = planFetchOrder(needed, movie.imdbId);

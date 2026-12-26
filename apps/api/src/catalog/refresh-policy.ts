@@ -53,19 +53,25 @@ export function selectDueForRefresh(
 }
 
 type SyncView = Pick<CachedMovie, 'imdbId' | 'detailsFetchedAt' | 'syncs'> &
-  Partial<Pick<CachedMovie, 'credits' | 'themes' | 'germany'>>;
+  Partial<Pick<CachedMovie, 'credits' | 'themes' | 'germany' | 'awards'>>;
 
 /** Titles stored before credits (or German offers) existed refetch TMDB details, at most this often. */
 const CREDITS_BACKFILL_RETRY_MS = HOUR_MS;
+/** A successful OMDb fetch always stores awards, so this only guards against odd repeats. */
+const AWARDS_BACKFILL_RETRY_MS = 5 * MINUTE_MS;
 
 /**
  * Decides which providers a title needs on demand (someone is looking at it).
  * Freshness of already-fetched data is the scheduler's job, not this function's.
+ *
+ * `opened` is true for a movie page, false for lists. Only an opened title refetches OMDb for
+ * awards it lacks: doing so for every card in a list would drain OMDb's daily quota.
  */
 export function providersNeedingFetch(
   movie: SyncView,
   configured: readonly ProviderId[],
   now: Date,
+  opened = false,
 ): ProviderId[] {
   const olderThan = (iso: string | null, ms: number) =>
     !iso || now.getTime() - Date.parse(iso) >= ms;
@@ -96,6 +102,10 @@ export function providersNeedingFetch(
           (!movie.credits || !movie.themes || !movie.germany)
         ) {
           return olderThan(sync.lastAttemptAt, CREDITS_BACKFILL_RETRY_MS);
+        }
+        // Ratings fetched before awards were stored ("" means asked, none found).
+        if (provider === 'omdb' && opened && typeof movie.awards !== 'string') {
+          return olderThan(sync.lastAttemptAt, AWARDS_BACKFILL_RETRY_MS);
         }
         return provider === 'tmdb' && movie.detailsFetchedAt === null;
       case 'deferred':

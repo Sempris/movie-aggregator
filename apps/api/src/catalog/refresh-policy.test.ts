@@ -190,3 +190,34 @@ describe('credits backfill', () => {
     ).toEqual([]);
   });
 });
+
+describe('awards backfill', () => {
+  const movie = (awards: string | null | undefined, lastAttemptAt = hoursAgo(2)) => ({
+    imdbId: 'tt1375666',
+    detailsFetchedAt: hoursAgo(48).toISOString(),
+    awards,
+    syncs: [
+      {
+        provider: 'omdb' as const,
+        status: 'ok' as const,
+        queuedAt: null,
+        lastAttemptAt: lastAttemptAt.toISOString(),
+        lastSuccessAt: lastAttemptAt.toISOString(),
+        lastError: null,
+      },
+    ],
+  });
+
+  it('asks OMDb again when a title rated before awards were stored is opened', () => {
+    expect(providersNeedingFetch(movie(null), ['omdb'], now, true)).toEqual(['omdb']);
+    expect(providersNeedingFetch(movie(undefined), ['omdb'], now, true)).toEqual(['omdb']);
+  });
+
+  it('not for lists, known awards, titles without any, or right after a fetch', () => {
+    expect(providersNeedingFetch(movie(null), ['omdb'], now)).toEqual([]);
+    expect(providersNeedingFetch(movie('Won 4 Oscars.'), ['omdb'], now, true)).toEqual([]);
+    expect(providersNeedingFetch(movie(''), ['omdb'], now, true)).toEqual([]);
+    const justNow = new Date(now.getTime() - 60_000);
+    expect(providersNeedingFetch(movie(null, justNow), ['omdb'], now, true)).toEqual([]);
+  });
+});

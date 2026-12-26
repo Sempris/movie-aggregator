@@ -24,7 +24,7 @@ export interface CachedMovie {
   themes?: StoredTheme[] | null;
   /** FSK rating and where to watch; null or missing means "not fetched yet". */
   germany?: StoredGermany | null;
-  /** IMDb's awards summary; null when there are none. */
+  /** IMDb's awards summary; "" when there are none, null or missing means "not fetched yet". */
   awards?: string | null;
   detailsFetchedAt: string | null;
   ratings: CachedRating[];
