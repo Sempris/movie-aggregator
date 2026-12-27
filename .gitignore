@@ -2,10 +2,11 @@ node_modules/
 dist/
 coverage/
 *.log
+# Settings and personal details stay on each machine; only the templates are committed.
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+!.env.production.example
 
 # Generated Prisma client (run `pnpm --filter @ratemix/api db:generate`)
 apps/api/src/generated/

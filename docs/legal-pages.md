@@ -24,6 +24,9 @@ END
 
 Keep the single quotes and separate address lines with semicolons. Then deploy as usual.
 
+Only this file on the server counts. Don't commit your details: an `.env.production` in the repository isn't read
+by the deployment, and everyone could see it.
+
 - **Address:** a real postal address where you can receive letters. A P.O. box is not enough.
 - **Email:** one you read. Requests to see or delete data arrive there.
 - **Phone:** optional here. German chambers of commerce say a second quick way to reach you is needed besides
