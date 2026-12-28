@@ -41,9 +41,12 @@ export const emailSchema = z
   .max(254)
   .transform((value) => value.trim().toLowerCase());
 
+/** For new accounts; also shown as a hint in the form. */
+export const PASSWORD_MIN_LENGTH = 6;
+
 export const passwordSchema = z
   .string()
-  .min(10, { message: 'Use at least 10 characters' })
+  .min(PASSWORD_MIN_LENGTH, { message: `Use at least ${PASSWORD_MIN_LENGTH} characters` })
   .max(128, { message: 'Use at most 128 characters' });
 
 export const registerInput = z.object({

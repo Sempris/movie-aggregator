@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { loginInput, registerInput } from '@ratemix/shared';
+import { PASSWORD_MIN_LENGTH, loginInput, registerInput } from '@ratemix/shared';
 import { useTitle } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -24,6 +24,7 @@ const system = useSystemStatus();
 const mode = ref<'signin' | 'register'>('signin');
 const email = ref('');
 const password = ref('');
+const showPassword = ref(false);
 const displayName = ref('');
 const submitting = ref(false);
 const error = ref<string | null>(
@@ -44,6 +45,8 @@ const redirectTarget = computed(() => {
 async function submit() {
   error.value = null;
   submitting.value = true;
+  // Back to dots, so the password isn't left readable and browsers offer to save it.
+  showPassword.value = false;
   try {
     if (mode.value === 'signin') {
       const parsed = loginInput.safeParse({ email: email.value, password: password.value });
@@ -109,14 +112,21 @@ function showIssue(issues: ReadonlyArray<{ message: string }>) {
         Password
         <input
           v-model="password"
-          type="password"
+          :type="showPassword ? 'text' : 'password'"
           required
           :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
           class="h-10 rounded-sm border border-seam bg-strip px-3 text-base font-normal focus:border-ink focus:outline-none"
         />
         <span v-if="mode === 'register'" class="text-xs font-normal text-ink-2"
-          >At least 10 characters.</span
+          >At least {{ PASSWORD_MIN_LENGTH }} characters.</span
         >
+      </label>
+      <label class="flex items-center gap-2 self-start text-sm">
+        <input v-model="showPassword" type="checkbox" class="size-4 accent-accent" />
+        Show password
       </label>
 
       <p v-if="error" class="text-sm text-alert" role="alert">{{ error }}</p>
