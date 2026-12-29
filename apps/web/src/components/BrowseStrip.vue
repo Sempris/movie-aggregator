@@ -51,10 +51,11 @@ watch(
         @scroll.passive="update"
       >
         <li v-for="item in items" :key="item.key" class="shrink-0">
+          <!-- "relative" keeps the hidden text inside the scrolling row, not beside the page. -->
           <RouterLink
             :to="item.to"
-            :aria-current="item.active ? 'page' : undefined"
-            class="inline-flex h-8 items-center rounded-full border px-3 text-sm font-semibold whitespace-nowrap"
+            :aria-current="item.removes ? 'true' : item.active ? 'page' : undefined"
+            class="relative inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap"
             :class="
               item.active
                 ? 'border-accent bg-accent text-on-accent'
@@ -62,6 +63,18 @@ watch(
             "
           >
             {{ item.label }}
+            <template v-if="item.removes">
+              <span class="sr-only">{{ t.browse.removeFilter }}</span>
+              <svg viewBox="0 0 24 24" class="size-3.5" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6 6 18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </template>
           </RouterLink>
         </li>
       </ul>

@@ -172,6 +172,8 @@ export const de: Messages = {
     notFoundText: 'Wähle oben auf der Seite ein Genre oder ein Jahrzehnt.',
     decade: (start) => `Die ${start}er`,
     decadeShort: (start) => `${start}er`,
+    genreDecade: (genre, start) => `${genre}, ${start}er`,
+    removeFilter: '(Filter entfernen)',
     theme: 'Thema',
     movies: 'Filme',
     knownFor: (department) => `Bekannt für: ${department}`,
@@ -185,6 +187,7 @@ export const de: Messages = {
     kindOfWork: 'Art der Mitarbeit',
     allRoles: 'Alles',
     empty: 'Hier gibt es noch keine Filme.',
+    seeInstead: 'Stattdessen ansehen:',
     loadMore: 'Mehr laden',
   },
   guide: {

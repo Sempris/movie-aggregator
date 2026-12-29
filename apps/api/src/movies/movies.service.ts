@@ -37,7 +37,13 @@ import {
   tmdbImageUrl,
 } from '../sources/tmdb/tmdb.client';
 import type { MoviesApi, Viewer } from '../trpc/deps';
-import { discoverParams, personRoles, rankPersonMovies } from './discover-params';
+import {
+  SHORT_LIST,
+  discoverParams,
+  lowerVoteTiers,
+  personRoles,
+  rankPersonMovies,
+} from './discover-params';
 import {
   GUIDE_MIN_MATCHES,
   GUIDE_VOTE_TIERS,
@@ -613,7 +619,7 @@ export class MoviesService implements MoviesApi {
   private async discoverTmdb(input: DiscoverMoviesInput, now: Date): Promise<CachedDiscover> {
     const params = discoverParams(input, now);
     const key = [
-      'discover:tmdb:v3',
+      'discover:tmdb:v4',
       input.genre ?? '-',
       input.decade ?? '-',
       input.keyword ?? '-',
@@ -627,7 +633,11 @@ export class MoviesService implements MoviesApi {
       const present = await this.cache.getMany(parsed.movieIds);
       if (present.size === parsed.movieIds.length) return parsed;
     }
-    const response = await this.tmdb.discover(params);
+    let response = await this.tmdb.discover(params);
+    for (const minVotes of lowerVoteTiers(input, params.minVotes)) {
+      if (response.total_results >= SHORT_LIST) break;
+      response = await this.tmdb.discover({ ...params, minVotes });
+    }
     const movieIds = await this.repository.upsertFromTmdbSummaries(response.results, now);
     await this.cache.invalidate(movieIds);
     const result: CachedDiscover = {
