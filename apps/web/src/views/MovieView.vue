@@ -11,6 +11,8 @@ import TrailerPlayer from '@/components/TrailerPlayer.vue';
 import WhereToWatch from '@/components/WhereToWatch.vue';
 import { useMovieDetail } from '@/composables/useMovieDetail';
 import { formatRuntime } from '@/lib/format';
+import { genreName } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{ tmdbId: number }>();
 const { movie, preview, status, error, reload } = useMovieDetail(() => props.tmdbId);
@@ -24,7 +26,7 @@ const facts = computed(() => {
   return [
     detail.releaseYear ? String(detail.releaseYear) : null,
     formatRuntime(detail.runtimeMinutes),
-    detail.genres.length ? detail.genres.join(', ') : null,
+    detail.genres.length ? detail.genres.map(genreName).join(', ') : null,
   ].filter((fact): fact is string => Boolean(fact));
 });
 </script>
@@ -32,24 +34,24 @@ const facts = computed(() => {
 <template>
   <div class="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6">
     <div v-if="status === 'not_found'" class="flex max-w-xl flex-col gap-3 py-12">
-      <h1 class="display-condensed text-3xl">This title isn't available</h1>
+      <h1 class="display-condensed text-3xl">{{ t.movie.notFound }}</h1>
       <p class="text-ink-2">
-        TMDB doesn't list a movie with this ID. Search for it by name instead.
+        {{ t.movie.notFoundText }}
       </p>
-      <RouterLink :to="{ name: 'home' }" class="font-semibold underline underline-offset-4"
-        >Go to the home page</RouterLink
-      >
+      <RouterLink :to="{ name: 'home' }" class="font-semibold underline underline-offset-4">{{
+        t.common.goHome
+      }}</RouterLink>
     </div>
 
     <div v-else-if="status === 'error' && !shown" class="flex max-w-xl flex-col gap-3 py-12">
-      <h1 class="display-condensed text-3xl">This title could not be loaded</h1>
+      <h1 class="display-condensed text-3xl">{{ t.movie.failed }}</h1>
       <p class="text-ink-2">{{ error }}</p>
       <button
         type="button"
         class="self-start rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-on-accent"
         @click="reload"
       >
-        Try again
+        {{ t.common.tryAgain }}
       </button>
     </div>
 
@@ -99,13 +101,13 @@ const facts = computed(() => {
           <MovieThemes v-if="movie?.themes.length" :themes="movie.themes" />
 
           <p v-if="shown?.ratingsPending" class="text-sm text-ink-2" role="status">
-            Some sources are still being fetched. Scores fill in as they arrive.
+            {{ t.movie.pending }}
           </p>
           <p v-if="error && movie" class="text-sm text-alert" role="status">{{ error }}</p>
 
           <div class="flex flex-wrap gap-4 text-sm font-semibold">
             <a v-if="movie?.trailer" href="#trailer" class="underline underline-offset-4">
-              Watch trailer
+              {{ t.movie.watchTrailer }}
             </a>
             <a
               v-if="movie?.links.tmdb"
@@ -114,7 +116,7 @@ const facts = computed(() => {
               rel="noopener"
               class="underline underline-offset-4"
             >
-              View on TMDB
+              {{ t.movie.onTmdb }}
             </a>
             <a
               v-if="movie?.links.imdb"
@@ -123,7 +125,7 @@ const facts = computed(() => {
               rel="noopener"
               class="underline underline-offset-4"
             >
-              View on IMDb
+              {{ t.movie.onImdb }}
             </a>
           </div>
         </div>

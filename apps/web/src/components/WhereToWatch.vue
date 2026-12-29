@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { WatchOfferDto, WatchProvidersDto } from '@ratemix/shared';
 import { computed } from 'vue';
+import { t } from '@/lib/i18n';
 
 /** Platform logos for streaming, free viewing and rental in Germany (offers via JustWatch). */
 const props = defineProps<{ watch: WatchProvidersDto }>();
@@ -8,9 +9,9 @@ const props = defineProps<{ watch: WatchProvidersDto }>();
 const groups = computed(() =>
   (
     [
-      { key: 'stream', label: 'Stream', offers: props.watch.stream },
-      { key: 'free', label: 'Free', offers: props.watch.free },
-      { key: 'rent-or-buy', label: 'Rent or buy', offers: props.watch.rentOrBuy },
+      { key: 'stream', label: t.movie.stream, offers: props.watch.stream },
+      { key: 'free', label: t.movie.free, offers: props.watch.free },
+      { key: 'rent-or-buy', label: t.movie.rentOrBuy, offers: props.watch.rentOrBuy },
     ] satisfies Array<{ key: string; label: string; offers: WatchOfferDto[] }>
   ).filter((group) => group.offers.length),
 );
@@ -26,7 +27,7 @@ const initials = (name: string) =>
 
 <template>
   <section class="flex flex-col gap-3" aria-labelledby="watch-heading" data-testid="where-to-watch">
-    <h2 id="watch-heading" class="text-sm font-semibold text-ink-2">Where to watch in Germany</h2>
+    <h2 id="watch-heading" class="text-sm font-semibold text-ink-2">{{ t.movie.watchTitle }}</h2>
 
     <div v-for="group in groups" :key="group.key" class="flex flex-col gap-1.5">
       <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-2">{{ group.label }}</h3>
@@ -60,21 +61,22 @@ const initials = (name: string) =>
     </div>
 
     <p v-if="!groups.length" class="text-sm text-ink-2">
-      Not available to stream, rent or buy in Germany right now.
+      {{ t.movie.noOffers }}
     </p>
 
     <p class="text-xs text-ink-2">
-      Logos link to each platform.
+      {{ t.movie.logosLink }}
       <template v-if="watch.overviewUrl">
         <a
           :href="watch.overviewUrl"
           target="_blank"
           rel="noopener"
           class="underline underline-offset-2"
-          >All offers on TMDB</a
+          >{{ t.movie.allOffers }}</a
         >.
       </template>
-      Data by
+      {{ t.movie.dataBy }}
+
       <a
         href="https://www.justwatch.com/de"
         target="_blank"

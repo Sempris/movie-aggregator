@@ -36,11 +36,11 @@ defineEmits<{ cookieSettings: [] }>();
   <h2>Speicher in deinem Browser</h2>
   <p>
     Damit die Seite sich deine Einstellungen merkt, speichert sie im Browser (Local Storage) deine
-    Bewertungsmischung, den gewählten Tag- oder Nachtmodus, deine Entscheidung zu Cookies und einen
-    Hinweis, ob du angemeldet bist. Bist du angemeldet, kommt ein Anmelde-Cookie hinzu, das
-    höchstens 30 Tage nach dem letzten Besuch abläuft. Das ist für die von dir gewünschten
-    Funktionen nötig (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst diese Daten jederzeit in deinem Browser
-    löschen.
+    Bewertungsmischung („Dein Mix“), den gewählten Tag- oder Nachtmodus, deine Sprache, deine
+    Entscheidung zu Cookies und einen Hinweis, ob du angemeldet bist. Bist du angemeldet, kommt ein
+    Anmelde-Cookie hinzu, das höchstens 30 Tage nach dem letzten Besuch abläuft. Das ist für die von
+    dir gewünschten Funktionen nötig (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst diese Daten jederzeit in
+    deinem Browser löschen.
   </p>
 
   <h2>Konto</h2>
@@ -113,7 +113,7 @@ defineEmits<{ cookieSettings: [] }>();
 
   <h2>Trailer von YouTube</h2>
   <p>
-    Trailer laden erst, wenn du auf „Play trailer“ klickst. Dann verbindet sich dein Browser im
+    Trailer laden erst, wenn du auf „Trailer abspielen“ klickst. Dann verbindet sich dein Browser im
     erweiterten Datenschutzmodus mit YouTube, einem Dienst der Google Ireland Limited. Google erhält
     deine IP-Adresse und erfährt, welches Video du ansiehst, und kann Cookies setzen. Bist du bei
     Google angemeldet, kann Google das deinem Konto zuordnen. Rechtsgrundlage ist deine Einwilligung

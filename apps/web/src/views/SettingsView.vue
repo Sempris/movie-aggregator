@@ -5,8 +5,9 @@ import { useRouter } from 'vue-router';
 import MixerConsole from '@/components/MixerConsole.vue';
 import { useAuthStore } from '@/stores/auth';
 import { usePreferenceSyncStore } from '@/stores/preferenceSync';
+import { t } from '@/lib/i18n';
 
-useTitle('Your mix · RateMix');
+useTitle(`${t.header.yourMix} · RateMix`);
 const auth = useAuthStore();
 const sync = usePreferenceSyncStore();
 const router = useRouter();
@@ -14,13 +15,13 @@ const router = useRouter();
 const syncMessage = computed(() => {
   switch (sync.status) {
     case 'saving':
-      return 'Saving to your account…';
+      return t.settings.saving;
     case 'saved':
-      return 'Saved to your account.';
+      return t.settings.saved;
     case 'error':
-      return "Your mix couldn't be saved to your account.";
+      return t.settings.saveFailed;
     default:
-      return 'Saved in this browser.';
+      return t.settings.savedHere;
   }
 });
 
@@ -34,22 +35,24 @@ async function signOut() {
   <div class="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6">
     <section class="flex flex-col gap-4" aria-labelledby="mix-heading">
       <div class="flex max-w-3xl flex-col gap-2">
-        <h1 id="mix-heading" class="display-condensed text-4xl leading-none">Your mix</h1>
+        <h1 id="mix-heading" class="display-condensed text-4xl leading-none">
+          {{ t.header.yourMix }}
+        </h1>
         <p class="max-w-[62ch] text-ink-2">
-          These settings apply to every title. A source that's off never counts. Weights are
-          relative: a source at ×2 counts twice as much as one at ×1.
+          {{ t.settings.mixText }}
         </p>
       </div>
       <MixerConsole />
     </section>
 
     <section class="flex max-w-xl flex-col gap-3" aria-labelledby="account-heading">
-      <h2 id="account-heading" class="display-condensed text-2xl">Account</h2>
+      <h2 id="account-heading" class="display-condensed text-2xl">{{ t.header.account }}</h2>
       <template v-if="auth.isAuthenticated && auth.user">
         <p>
-          Signed in as
+          {{ t.settings.signedInAs }}
+
           <span class="font-semibold">{{
-            auth.user.email ?? auth.user.displayName ?? 'your account'
+            auth.user.email ?? auth.user.displayName ?? t.settings.yourAccount
           }}</span>
         </p>
         <p
@@ -64,7 +67,7 @@ async function signOut() {
             class="ml-2 font-semibold underline underline-offset-4"
             @click="sync.retry()"
           >
-            Try again
+            {{ t.common.tryAgain }}
           </button>
         </p>
         <button
@@ -72,18 +75,18 @@ async function signOut() {
           class="self-start rounded-sm border border-seam px-4 py-2 text-sm font-semibold hover:bg-strip"
           @click="signOut"
         >
-          Sign out
+          {{ t.settings.signOut }}
         </button>
       </template>
       <template v-else>
         <p class="text-ink-2">
-          Your mix is saved in this browser. Sign in to use it on your other devices.
+          {{ t.settings.guest }}
         </p>
         <RouterLink
           :to="{ name: 'signin', query: { redirect: '/settings' } }"
           class="self-start rounded-sm bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
         >
-          Sign in
+          {{ t.header.signIn }}
         </RouterLink>
       </template>
     </section>

@@ -8,7 +8,10 @@ import type { TrpcContext } from '../context';
 import type { MoviesApi, Viewer } from '../deps';
 import { publicProcedure, router } from '../trpc';
 
-const viewerOf = (ctx: TrpcContext): Viewer => ({ userId: ctx.user?.id ?? null });
+const viewerOf = (ctx: TrpcContext): Viewer => ({
+  userId: ctx.user?.id ?? null,
+  language: ctx.language,
+});
 
 export function createMoviesRouter(movies: MoviesApi) {
   return router({
@@ -25,7 +28,7 @@ export function createMoviesRouter(movies: MoviesApi) {
     getById: publicProcedure
       .input(movieByTmdbIdInput)
       .query(({ input, ctx }) => movies.getById(input, viewerOf(ctx))),
-    trending: publicProcedure.query(() => movies.trending()),
-    popular: publicProcedure.query(() => movies.popular()),
+    trending: publicProcedure.query(({ ctx }) => movies.trending(viewerOf(ctx))),
+    popular: publicProcedure.query(({ ctx }) => movies.popular(viewerOf(ctx))),
   });
 }

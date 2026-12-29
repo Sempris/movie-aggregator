@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { LegalLanguage, LegalOwner } from '@/lib/legal';
+import type { Language } from '@ratemix/shared';
+import type { LegalOwner } from '@/lib/legal';
 
 /** The operator's name and address, their contact details, or both. */
 withDefaults(
   defineProps<{
     owner: LegalOwner | null;
-    language: LegalLanguage;
+    language: Language;
     show?: 'address' | 'contact' | 'both';
   }>(),
   { show: 'both' },

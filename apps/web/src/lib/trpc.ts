@@ -2,6 +2,9 @@ import type { AppRouter } from '@ratemix/api/trpc';
 import { TRPCClientError, type TRPCLink, createTRPCClient, httpBatchLink } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { session } from './session';
+import { LANGUAGE_HEADER } from '@ratemix/shared';
+import { language, t } from './i18n';
+import { serverMessage } from './labels';
 
 const apiOrigin = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 export const API_ORIGIN = apiOrigin;
@@ -45,7 +48,10 @@ export const trpc = createTRPCClient<AppRouter>({
       url: `${apiOrigin}/trpc`,
       headers() {
         const token = session.get();
-        return token ? { authorization: `Bearer ${token}` } : {};
+        return {
+          [LANGUAGE_HEADER]: language,
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        };
       },
       fetch: (url, init) => fetch(url, { ...init, credentials: 'include' }),
     }),
@@ -57,14 +63,11 @@ export function isTrpcError(error: unknown): error is TRPCClientError<AppRouter>
 }
 
 /** A sentence suitable for showing to the person, never a stack trace or raw JSON. */
-export function describeError(
-  error: unknown,
-  fallback = 'Something went wrong. Try again.',
-): string {
+export function describeError(error: unknown, fallback = t.errors.generic): string {
   if (!isTrpcError(error)) return fallback;
   const issues = error.data?.validation;
-  if (issues?.length) return issues[0]!.message;
+  if (issues?.length) return serverMessage(issues[0]!.message) ?? fallback;
   if (error.data?.code === 'INTERNAL_SERVER_ERROR') return fallback;
-  if (!error.data) return 'Could not reach RateMix. Check your connection and try again.';
-  return error.message;
+  if (!error.data) return t.errors.offline;
+  return serverMessage(error.message) ?? fallback;
 }

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import MovieCard from '@/components/MovieCard.vue';
 import type { GuideResult } from '@/composables/useGuideResults';
 import { shortRuntime } from '@/lib/guide';
+import { t } from '@/lib/i18n';
 
 /** A movie card plus why it's in the guide's list: its tags, length, age rating and platforms. */
 const props = defineProps<{ result: GuideResult }>();
@@ -31,7 +32,7 @@ const tags = computed(() =>
     <ul
       v-if="result.streamOn.length"
       class="mt-0.5 flex flex-wrap gap-1.5"
-      aria-label="Streams in Germany on"
+      :aria-label="t.guide.streamsOn"
     >
       <li v-for="offer in result.streamOn" :key="offer.providerId">
         <img

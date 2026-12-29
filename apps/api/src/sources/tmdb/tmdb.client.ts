@@ -24,6 +24,7 @@ export interface TmdbMovieSummary {
   id: number;
   title: string;
   original_title?: string;
+  original_language?: string;
   overview?: string;
   release_date?: string;
   poster_path?: string | null;
@@ -32,6 +33,8 @@ export interface TmdbMovieSummary {
   vote_average?: number;
   vote_count?: number;
   adult?: boolean;
+  /** The same entry from TMDB's German list; missing when that request failed. */
+  german?: { title?: string; overview?: string; poster_path?: string | null };
 }
 
 export interface TmdbVideo {
@@ -70,6 +73,16 @@ export interface TmdbMovieDetails extends TmdbMovieSummary {
   credits?: { cast?: TmdbCastMember[]; crew?: TmdbCrewMember[] };
   keywords?: { keywords?: Array<{ id: number; name: string }> };
   release_dates?: { results?: TmdbCountryReleases[] };
+  translations?: {
+    translations?: Array<{
+      iso_639_1: string;
+      iso_3166_1: string;
+      /** Empty strings where the translation doesn't differ from, or lacks, the original. */
+      data?: { title?: string; overview?: string };
+    }>;
+  };
+  /** German posters only (include_image_language), best rated first. */
+  images?: { posters?: Array<{ file_path: string }> };
   'watch/providers'?: { results?: Record<string, TmdbCountryWatchProviders | undefined> };
 }
 
@@ -169,6 +182,13 @@ export function isYoutubeKey(key: string): boolean {
 
 /** Languages asked for with the videos, best first: English, then no spoken language, then German. */
 const TRAILER_LANGUAGES = ['en', null, 'de'] as const;
+
+/** A trailer in German, or null: German visitors then get the usual one. */
+export function pickGermanTrailer(
+  videos: TmdbVideo[] | undefined,
+): { key: string; name: string } | null {
+  return pickTrailer((videos ?? []).filter((video) => video.iso_639_1 === 'de'));
+}
 
 /**
  * Picks the one trailer to show: YouTube only, trailers before teasers, official before fan
@@ -304,6 +324,19 @@ export function germanyFromTmdb(movie: TmdbMovieDetails): StoredGermany | null {
   };
 }
 
+function withGerman<T extends TmdbMovieSummary>(
+  movies: readonly T[],
+  german: readonly TmdbMovieSummary[],
+): T[] {
+  const byId = new Map(german.map((movie) => [movie.id, movie]));
+  return movies.map((movie) => {
+    const match = byId.get(movie.id);
+    if (!match) return movie;
+    const { title, overview, poster_path } = match;
+    return { ...movie, german: { title, overview, poster_path } };
+  });
+}
+
 /** Fields present in list/search payloads. Never overwrites detail-only fields. */
 export function metadataFromSummary(
   movie: TmdbMovieSummary,
@@ -318,10 +351,58 @@ export function metadataFromSummary(
     posterPath: movie.poster_path ?? null,
     backdropPath: movie.backdrop_path ?? null,
     popularity: movie.popularity ?? null,
+    ...(movie.german ? germanFromList(movie, movie.german) : {}),
   };
 }
 
-export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch {
+type GermanTexts = Pick<MovieMetadataPatch, 'titleDe' | 'overviewDe' | 'posterPathDe'>;
+
+/**
+ * TMDB's German lists fill gaps with the original title. For a Korean film without a German title
+ * that would be 기생충, so the English one is shown instead.
+ */
+function germanFromList(
+  movie: TmdbMovieSummary,
+  german: NonNullable<TmdbMovieSummary['german']>,
+): GermanTexts {
+  const untranslated =
+    german.title === movie.original_title && !['de', 'en'].includes(movie.original_language ?? '');
+  return {
+    titleDe: untranslated ? null : german.title || null,
+    overviewDe: german.overview || null,
+    posterPathDe: german.poster_path ?? null,
+  };
+}
+
+/** German texts from the details' translations: Germany's if there is one, else Austria's or Switzerland's. */
+function germanFromDetails(
+  movie: TmdbMovieDetails,
+  now: Date,
+): Pick<
+  MovieMetadataPatch,
+  keyof GermanTexts | 'trailerKeyDe' | 'trailerNameDe' | 'germanFetchedAt'
+> {
+  if (!movie.translations) return {};
+  const german = (movie.translations.translations ?? [])
+    .filter((entry) => entry.iso_639_1 === 'de')
+    .sort((a, b) => Number(b.iso_3166_1 === 'DE') - Number(a.iso_3166_1 === 'DE'));
+  const first = (field: 'title' | 'overview') =>
+    german.map((entry) => entry.data?.[field]?.trim()).find(Boolean) ?? null;
+  const trailer = pickGermanTrailer(movie.videos?.results);
+  return {
+    titleDe: first('title') ?? (movie.original_language === 'de' ? movie.original_title : null),
+    overviewDe: first('overview'),
+    posterPathDe: movie.images?.posters?.[0]?.file_path ?? null,
+    trailerKeyDe: trailer?.key ?? null,
+    trailerNameDe: trailer?.name ?? null,
+    germanFetchedAt: now,
+  };
+}
+
+export function metadataFromDetails(
+  movie: TmdbMovieDetails,
+  now: Date = new Date(),
+): MovieMetadataPatch {
   return {
     ...metadataFromSummary(movie),
     imdbId: normalizeImdbId(movie.imdb_id ?? movie.external_ids?.imdb_id),
@@ -332,6 +413,7 @@ export function metadataFromDetails(movie: TmdbMovieDetails): MovieMetadataPatch
     ...(movie.credits ? { credits: creditsFromTmdb(movie.credits) } : {}),
     ...(movie.keywords ? { themes: themesFromTmdb(movie.keywords) } : {}),
     ...germanyField(movie),
+    ...germanFromDetails(movie, now),
   };
 }
 
@@ -376,11 +458,10 @@ export class TmdbClient {
   }
 
   async searchMovies(query: string, page = 1): Promise<TmdbPage<TmdbMovieSummary>> {
-    const body = await this.get<TmdbPage<TmdbMovieSummary>>('/search/movie', {
+    const body = await this.getList('/search/movie', {
       query,
       page: String(page),
       include_adult: 'false',
-      language: 'en-US',
     });
     return body ?? { page, results: [], total_pages: 0, total_results: 0 };
   }
@@ -388,7 +469,9 @@ export class TmdbClient {
   /** Returns null when TMDB doesn't know the ID. */
   async getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails | null> {
     return this.get<TmdbMovieDetails>(`/movie/${tmdbId}`, {
-      append_to_response: 'external_ids,videos,credits,keywords,release_dates,watch/providers',
+      append_to_response:
+        'external_ids,videos,credits,keywords,release_dates,watch/providers,translations,images',
+      include_image_language: 'de',
       include_video_language: 'en,null,de',
       language: 'en-US',
     });
@@ -399,7 +482,6 @@ export class TmdbClient {
     const query: Record<string, string> = {
       include_adult: 'false',
       include_video: 'false',
-      language: 'en-US',
       page: String(params.page),
       sort_by: params.sort === 'top' ? 'vote_average.desc' : 'popularity.desc',
       'vote_count.gte': String(params.minVotes),
@@ -430,7 +512,7 @@ export class TmdbClient {
       query['with_watch_providers'] = params.streamingInGermanyOn.join('|');
       query['with_watch_monetization_types'] = 'flatrate|free|ads';
     }
-    const body = await this.get<TmdbPage<TmdbMovieSummary>>('/discover/movie', query);
+    const body = await this.getList('/discover/movie', query);
     return body ?? { page: params.page, results: [], total_pages: 0, total_results: 0 };
   }
 
@@ -448,26 +530,44 @@ export class TmdbClient {
   async getPersonMovieCredits(
     personId: number,
   ): Promise<{ cast: TmdbPersonMovieCredit[]; crew: TmdbPersonMovieCredit[] } | null> {
-    const body = await this.get<{ cast?: TmdbPersonMovieCredit[]; crew?: TmdbPersonMovieCredit[] }>(
-      `/person/${personId}/movie_credits`,
-      { language: 'en-US' },
-    );
-    return body ? { cast: body.cast ?? [], crew: body.crew ?? [] } : null;
+    type Credits = { cast?: TmdbPersonMovieCredit[]; crew?: TmdbPersonMovieCredit[] };
+    const path = `/person/${personId}/movie_credits`;
+    const [body, german] = await Promise.all([
+      this.get<Credits>(path, { language: 'en-US' }),
+      this.optional(this.get<Credits>(path, { language: 'de-DE' })),
+    ]);
+    if (!body) return null;
+    const texts = [...(german?.cast ?? []), ...(german?.crew ?? [])];
+    return { cast: withGerman(body.cast ?? [], texts), crew: withGerman(body.crew ?? [], texts) };
   }
 
   async trending(window: 'day' | 'week' = 'day'): Promise<TmdbMovieSummary[]> {
-    const body = await this.get<TmdbPage<TmdbMovieSummary>>(`/trending/movie/${window}`, {
-      language: 'en-US',
-    });
+    const body = await this.getList(`/trending/movie/${window}`, {});
     return body?.results ?? [];
   }
 
   async popular(page = 1): Promise<TmdbMovieSummary[]> {
-    const body = await this.get<TmdbPage<TmdbMovieSummary>>('/movie/popular', {
-      page: String(page),
-      language: 'en-US',
-    });
+    const body = await this.getList('/movie/popular', { page: String(page) });
     return body?.results ?? [];
+  }
+
+  /**
+   * A list in English with each movie's German title, description and poster added. The German
+   * request is an extra: if it fails, the list still works.
+   */
+  private async getList(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<TmdbPage<TmdbMovieSummary> | null> {
+    const [body, german] = await Promise.all([
+      this.get<TmdbPage<TmdbMovieSummary>>(path, { ...params, language: 'en-US' }),
+      this.optional(this.get<TmdbPage<TmdbMovieSummary>>(path, { ...params, language: 'de-DE' })),
+    ]);
+    return body ? { ...body, results: withGerman(body.results, german?.results ?? []) } : null;
+  }
+
+  private optional<T>(request: Promise<T | null>): Promise<T | null> {
+    return request.catch(() => null);
   }
 
   private async get<T>(path: string, params: Record<string, string>): Promise<T | null> {

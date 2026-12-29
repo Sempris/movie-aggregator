@@ -3,6 +3,7 @@ import type { SourceId } from '@ratemix/shared';
 import { computed } from 'vue';
 import { channelColor, formatPercent } from '@/lib/format';
 import { useSourcesStore } from '@/stores/sources';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{ shares: Map<string, number>; enabledCount: number }>();
 const sources = useSourcesStore();
@@ -19,11 +20,11 @@ const segments = computed(() =>
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" aria-label="How your score is made">
+  <section class="flex flex-col gap-3" :aria-label="t.mixer.howMade">
     <div class="flex flex-col gap-0.5">
-      <h2 class="text-sm font-semibold">How your score is made</h2>
+      <h2 class="text-sm font-semibold">{{ t.mixer.howMade }}</h2>
       <p class="text-xs text-ink-2">
-        {{ enabledCount }} of {{ sources.sources.length }} sources on
+        {{ t.mixer.sourcesOn(enabledCount, sources.sources.length) }}
       </p>
     </div>
     <div
@@ -38,7 +39,7 @@ const segments = computed(() =>
         :style="{ width: `${segment.share * 100}%`, backgroundColor: channelColor(segment.id) }"
       />
     </div>
-    <p v-else class="text-sm text-ink-2">Turn on at least one source to get scores.</p>
+    <p v-else class="text-sm text-ink-2">{{ t.mixer.turnOneOn }}</p>
     <ul class="flex flex-col gap-1 text-sm">
       <li
         v-for="segment in segments"

@@ -1,3 +1,4 @@
+import type { Language } from '@ratemix/shared';
 import type { RequestMeta } from './deps';
 
 export interface RefreshCookie {
@@ -11,5 +12,6 @@ export interface TrpcContext {
   /** A bearer token was sent but is expired or invalid; the client should refresh. */
   invalidToken: boolean;
   meta: RequestMeta;
+  language: Language;
   refreshCookie: RefreshCookie;
 }

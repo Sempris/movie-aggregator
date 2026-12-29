@@ -9,6 +9,8 @@ import { useAuthStore } from '@/stores/auth';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
 import { useSourcesStore } from '@/stores/sources';
 import { useUiStore } from '@/stores/ui';
+import LanguageLink from '@/components/LanguageLink.vue';
+import { t } from '@/lib/i18n';
 
 const route = useRoute();
 const router = useRouter();
@@ -56,17 +58,18 @@ const lamps = computed(() =>
            so it is never squeezed by the buttons on the right. -->
       <div class="order-last flex w-full items-center gap-2 lg:order-none lg:w-auto lg:flex-1">
         <form role="search" class="min-w-0 flex-1" @submit.prevent="onSubmit">
-          <label for="site-search" class="sr-only">Search movies</label>
+          <label for="site-search" class="sr-only">{{ t.header.searchLabel }}</label>
           <input
             id="site-search"
             v-model="query"
             type="search"
             autocomplete="off"
-            placeholder="Search movies"
+            :placeholder="t.header.searchLabel"
             class="h-10 w-full rounded-sm border border-seam bg-strip px-3 text-base placeholder:text-ink-2 lg:max-w-lg focus:border-ink focus:outline-none"
             @input="onInput"
           />
         </form>
+        <LanguageLink />
         <ThemeToggle />
       </div>
 
@@ -76,14 +79,14 @@ const lamps = computed(() =>
           class="flex h-10 items-center rounded-sm bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-hover"
           data-testid="open-guide"
         >
-          <span class="sr-only sm:not-sr-only">Movie&nbsp;</span>
-          <span class="sm:lowercase">Guide</span>
+          <span class="sr-only sm:not-sr-only">{{ t.header.movieGuide }}</span>
+          <span class="sm:hidden" aria-hidden="true">{{ t.header.guideShort }}</span>
         </RouterLink>
         <span class="hidden sm:contents"><BuyMeACoffeeButton compact /></span>
         <button
           type="button"
           class="flex h-10 items-center gap-2.5 rounded-sm border border-seam bg-strip px-3 text-sm font-semibold hover:border-ink-2"
-          :aria-label="`Open your mix, ${preferences.enabledCount} of ${sources.sources.length} sources on`"
+          :aria-label="t.header.openMix(preferences.enabledCount, sources.sources.length)"
           data-testid="open-mixer"
           @click="ui.mixerOpen = true"
         >
@@ -95,14 +98,14 @@ const lamps = computed(() =>
               :style="{ backgroundColor: lamp.on ? channelColor(lamp.id) : 'var(--color-seam)' }"
             />
           </span>
-          Your mix
+          {{ t.header.yourMix }}
         </button>
         <RouterLink
           v-if="auth.isAuthenticated"
           :to="{ name: 'settings' }"
           class="flex h-10 items-center rounded-sm px-3 text-sm font-semibold hover:bg-strip"
         >
-          Account
+          {{ t.header.account }}
         </RouterLink>
         <RouterLink
           v-else
@@ -112,7 +115,7 @@ const lamps = computed(() =>
           }"
           class="flex h-10 items-center rounded-sm px-3 text-sm font-semibold hover:bg-strip"
         >
-          Sign in
+          {{ t.header.signIn }}
         </RouterLink>
       </div>
     </div>

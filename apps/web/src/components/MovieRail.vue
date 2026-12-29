@@ -4,6 +4,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { useId, watch } from 'vue';
 import { useScrollArrows } from '@/composables/useScrollArrows';
 import MovieCard from './MovieCard.vue';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{
   title: string;
@@ -40,7 +41,7 @@ watch(
         class="shrink-0 text-sm font-semibold underline underline-offset-4"
         data-testid="rail-more"
       >
-        See all<span class="sr-only"> {{ title }}</span>
+        {{ t.home.seeAll }}<span class="sr-only"> {{ title }}</span>
       </RouterLink>
     </div>
     <p v-if="status === 'error'" class="text-sm text-alert">
@@ -50,7 +51,7 @@ watch(
         class="ml-2 font-semibold underline underline-offset-4"
         @click="$emit('retry')"
       >
-        Try again
+        {{ t.common.tryAgain }}
       </button>
     </p>
     <div v-else class="relative">
@@ -78,7 +79,7 @@ watch(
         type="button"
         :class="[arrowClass, 'left-0 sm:-left-2']"
         :aria-controls="trackId"
-        :aria-label="`Scroll ${title} left`"
+        :aria-label="t.header.scrollLeft(title)"
         data-testid="rail-left"
         @click="scrollPage(-1)"
       >
@@ -99,7 +100,7 @@ watch(
         type="button"
         :class="[arrowClass, 'right-0 sm:-right-2']"
         :aria-controls="trackId"
-        :aria-label="`Scroll ${title} right`"
+        :aria-label="t.header.scrollRight(title)"
         data-testid="rail-right"
         @click="scrollPage(1)"
       >

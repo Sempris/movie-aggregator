@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FskRating } from '@ratemix/shared';
 import { computed } from 'vue';
+import { t } from '@/lib/i18n';
 
 /** The German age rating in its familiar colors: white, yellow, green, blue, red. */
 const props = defineProps<{ fsk: FskRating }>();
@@ -14,7 +15,7 @@ const COLORS: Record<FskRating, string> = {
 };
 
 const description = computed(() =>
-  props.fsk === '0' ? 'No age restriction' : `Ages ${props.fsk} and up`,
+  props.fsk === '0' ? t.movie.fskNone : t.movie.fskFrom(props.fsk),
 );
 </script>
 
@@ -33,7 +34,7 @@ const description = computed(() =>
     </span>
     <span class="flex flex-col text-sm leading-tight">
       <span class="font-semibold">{{ description }}</span>
-      <span class="text-xs text-ink-2">German age rating</span>
+      <span class="text-xs text-ink-2">{{ t.movie.fskLabel }}</span>
     </span>
   </div>
 </template>

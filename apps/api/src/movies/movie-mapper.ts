@@ -8,6 +8,7 @@ import {
   type ProviderStateDto,
   type SourceDefinition,
   type CreditsDto,
+  type Language,
   type TrailerDto,
   computeCompositeScore,
   formatRawScore,
@@ -17,6 +18,7 @@ import type { StoredCredits } from '../catalog/credits';
 import { STALE_QUEUED_MS } from '../catalog/refresh-policy';
 import { isYoutubeKey, tmdbImageUrl } from '../sources/tmdb/tmdb.client';
 import { toAwardsDto } from './awards';
+import { toThemeDtos } from './theme-names';
 import { toWatchProvidersDto } from './watch-platforms';
 
 export function isRatingsPending(syncs: readonly CachedSync[], now: Date): boolean {
@@ -32,15 +34,16 @@ export function toSummaryDto(
   movie: CachedMovie,
   sources: readonly SourceDefinition[],
   now: Date,
+  language: Language,
 ): MovieSummaryDto {
   const formats = new Map(sources.map((source) => [source.id, source.rawFormat]));
   return {
     id: movie.id,
     tmdbId: movie.tmdbId,
     imdbId: movie.imdbId,
-    title: movie.title,
+    title: (language === 'de' && movie.titleDe) || movie.title,
     releaseYear: movie.releaseYear,
-    posterUrl: tmdbImageUrl(movie.posterPath, 'w342'),
+    posterUrl: tmdbImageUrl((language === 'de' && movie.posterPathDe) || movie.posterPath, 'w342'),
     ratings: movie.ratings.flatMap((rating) => {
       const format = formats.get(rating.sourceId);
       return format ? [{ ...rating, rawDisplay: formatRawScore(rating.rawValue, format) }] : [];
@@ -49,20 +52,29 @@ export function toSummaryDto(
   };
 }
 
+/** Why a provider has no score, in a few words. */
 function providerMessage(
   provider: ProviderId,
   configured: boolean,
   sync: CachedSync | undefined,
+  language: Language,
 ): string | null {
-  if (!configured) return 'Not configured on this server';
+  const german = language === 'de';
+  if (!configured) {
+    return german ? 'Auf diesem Server nicht eingerichtet' : 'Not configured on this server';
+  }
+  const name = PROVIDERS[provider].displayName;
   switch (sync?.status) {
     case 'not_found':
-      return `No match on ${PROVIDERS[provider].displayName}`;
+      return german ? `Bei ${name} nicht gefunden` : `No match on ${name}`;
     case 'skipped':
+      return german ? 'Film noch nicht zugeordnet' : sync.lastError;
     case 'deferred':
-      return sync.lastError;
+      return german ? 'Tageslimit erreicht, wird nachgeholt' : sync.lastError;
     case 'error':
-      return 'Temporarily unavailable; will retry';
+      return german
+        ? 'Zurzeit nicht erreichbar, wird wiederholt'
+        : 'Temporarily unavailable; will retry';
     default:
       return null;
   }
@@ -74,8 +86,9 @@ export function toDetailDto(
   configured: Record<ProviderId, boolean>,
   preferences: PreferenceMap,
   now: Date,
+  language: Language,
 ): MovieDetailDto {
-  const summary = toSummaryDto(movie, sources, now);
+  const summary = toSummaryDto(movie, sources, now, language);
   const providers: ProviderStateDto[] = PROVIDER_IDS.map((provider) => {
     const sync = movie.syncs.find((entry) => entry.provider === provider);
     return {
@@ -84,7 +97,7 @@ export function toDetailDto(
       status: sync?.status ?? null,
       lastAttemptAt: sync?.lastAttemptAt ?? null,
       lastSuccessAt: sync?.lastSuccessAt ?? null,
-      message: providerMessage(provider, configured[provider], sync),
+      message: providerMessage(provider, configured[provider], sync, language),
     };
   });
   const composite = computeCompositeScore(summary.ratings, preferences);
@@ -92,7 +105,7 @@ export function toDetailDto(
   return {
     ...summary,
     originalTitle: movie.originalTitle,
-    overview: movie.overview,
+    overview: (language === 'de' && movie.overviewDe) || movie.overview,
     backdropUrl: tmdbImageUrl(movie.backdropPath, 'w1280'),
     releaseDate: movie.releaseDate,
     runtimeMinutes: movie.runtimeMinutes,
@@ -106,9 +119,11 @@ export function toDetailDto(
       tmdb: `https://www.themoviedb.org/movie/${movie.tmdbId}`,
       imdb: movie.imdbId ? `https://www.imdb.com/title/${movie.imdbId}/` : null,
     },
-    trailer: toTrailerDto(movie.trailerKey, movie.trailerName),
+    trailer:
+      (language === 'de' ? toTrailerDto(movie.trailerKeyDe, movie.trailerNameDe) : null) ??
+      toTrailerDto(movie.trailerKey, movie.trailerName),
     credits: toCreditsDto(movie.credits),
-    themes: (movie.themes ?? []).map((theme) => ({ tmdbId: theme.id, name: theme.name })),
+    themes: toThemeDtos(movie.themes ?? [], language),
     fsk: movie.germany?.fsk ?? null,
     watchDe: toWatchProvidersDto(movie.germany, movie.tmdbId),
     awards: toAwardsDto(movie.awards),

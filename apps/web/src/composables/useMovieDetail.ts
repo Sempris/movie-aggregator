@@ -1,6 +1,7 @@
 import { type MaybeRefOrGetter, computed, onScopeDispose, ref, toValue, watch } from 'vue';
 import { describeError, isTrpcError, trpc } from '@/lib/trpc';
 import { isDetail, useMovieCacheStore } from '@/stores/movieCache';
+import { t } from '@/lib/i18n';
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 24;
@@ -39,7 +40,7 @@ export function useMovieDetail(tmdbId: MaybeRefOrGetter<number>) {
         status.value = 'not_found';
         return;
       }
-      error.value = describeError(caught, 'This title could not be loaded.');
+      error.value = describeError(caught, t.movie.failedText);
       if (!movie.value) status.value = 'error';
     }
   }

@@ -3,6 +3,7 @@ import { watchDebounced } from '@vueuse/core';
 import { type Ref, computed, ref } from 'vue';
 import { describeError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
+import { t } from '@/lib/i18n';
 
 export function useMovieSearch(query: Ref<string>) {
   const cache = useMovieCacheStore();
@@ -32,7 +33,7 @@ export function useMovieSearch(query: Ref<string>) {
         status.value = 'ready';
       } catch (caught) {
         if (requestId !== latest) return;
-        error.value = describeError(caught, 'Search is unavailable right now.');
+        error.value = describeError(caught, t.home.searchFailed);
         status.value = 'error';
       }
     },

@@ -46,6 +46,7 @@ function context(overrides: Partial<TrpcContext> = {}): TrpcContext {
   return {
     user: null,
     invalidToken: false,
+    language: 'en',
     meta: { ip: '127.0.0.1', userAgent: 'test' },
     refreshCookie: { read: vi.fn(() => undefined), write: vi.fn(), clear: vi.fn() },
     ...overrides,
@@ -59,7 +60,10 @@ describe('app router', () => {
     const d = deps();
     const caller = createCallerFactory(createAppRouter(d))(context({ user: { id: 'u1' } }));
     await caller.movies.getById({ tmdbId: 603 });
-    expect(d.movies.getById).toHaveBeenCalledWith({ tmdbId: 603 }, { userId: 'u1' });
+    expect(d.movies.getById).toHaveBeenCalledWith(
+      { tmdbId: 603 },
+      { userId: 'u1', language: 'en' },
+    );
   });
 
   it('validates input', async () => {

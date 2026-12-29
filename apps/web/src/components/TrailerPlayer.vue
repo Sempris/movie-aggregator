@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TrailerDto } from '@ratemix/shared';
 import { ref, watch } from 'vue';
+import { t } from '@/lib/i18n';
 
 /**
  * Click-to-load trailer. Until the visitor presses play, nothing is requested from YouTube
@@ -24,7 +25,7 @@ watch(
 
 <template>
   <section id="trailer" class="flex scroll-mt-6 flex-col gap-3" aria-labelledby="trailer-heading">
-    <h2 id="trailer-heading" class="display-condensed text-2xl">Trailer</h2>
+    <h2 id="trailer-heading" class="display-condensed text-2xl">{{ t.movie.trailer }}</h2>
     <div
       class="relative aspect-video w-full max-w-4xl overflow-hidden rounded-md border border-seam bg-display"
       data-testid="trailer"
@@ -57,10 +58,10 @@ watch(
             <svg viewBox="0 0 24 24" class="size-6" aria-hidden="true">
               <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" />
             </svg>
-            Play trailer
+            {{ t.movie.playTrailer }}
           </button>
           <p class="max-w-md rounded-sm bg-display/80 px-3 py-1.5 text-center text-xs text-vfd">
-            Plays from YouTube. Starting it loads the video from YouTube, which can set cookies.
+            {{ t.movie.trailerNote }}
           </p>
         </div>
       </template>
@@ -72,7 +73,7 @@ watch(
         target="_blank"
         rel="noopener"
         class="font-semibold text-ink underline underline-offset-4"
-        >Watch on YouTube</a
+        >{{ t.movie.onYoutube }}</a
       >
     </p>
   </section>

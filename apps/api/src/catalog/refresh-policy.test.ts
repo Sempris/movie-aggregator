@@ -72,6 +72,7 @@ describe('on-demand fetch decisions', () => {
       credits: { directors: [], writers: [], music: [], cinematography: [], cast: [] },
       themes: [],
       germany: { fsk: null, link: null, stream: [], free: [], rentOrBuy: [] },
+      germanFetchedAt: hoursAgo(1).toISOString(),
       syncs: [
         {
           provider: 'tmdb' as const,
@@ -157,12 +158,14 @@ describe('credits backfill', () => {
     status = 'ok',
     themes: CachedMovie['themes'] = [],
     germany: CachedMovie['germany'] = noOffers,
+    germanFetchedAt: string | null = hoursAgo(48).toISOString(),
   ) => ({
     imdbId: 'tt0137523',
     detailsFetchedAt: hoursAgo(48).toISOString(),
     credits,
     themes,
     germany,
+    germanFetchedAt,
     syncs: [{ ...tmdbOk(lastAttemptAt), status } as CachedMovie['syncs'][number]],
   });
   const empty = { directors: [], writers: [], music: [], cinematography: [], cast: [] };
@@ -177,6 +180,10 @@ describe('credits backfill', () => {
     // Credits and themes stored, but not yet the FSK rating and German offers.
     expect(
       providersNeedingFetch(movie(empty, hoursAgo(48), 'ok', [], null), ['tmdb'], now),
+    ).toEqual(['tmdb']);
+    // Everything stored, but only in English.
+    expect(
+      providersNeedingFetch(movie(empty, hoursAgo(48), 'ok', [], noOffers, null), ['tmdb'], now),
     ).toEqual(['tmdb']);
   });
 

@@ -11,6 +11,7 @@ import { usePendingPoll } from '@/composables/usePendingPoll';
 import { describeError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
+import { t } from '@/lib/i18n';
 
 /** ~25 seconds; then the list is put in order with the scores that did arrive. */
 const MAX_POLLS = 6;
@@ -90,7 +91,7 @@ export function useGuideResults(answers: MaybeRefOrGetter<GuideAnswers | null>) 
       poll.schedule();
     } catch (caught) {
       if (requestId !== latest) return;
-      error.value = describeError(caught, 'Your movies could not be loaded.');
+      error.value = describeError(caught, t.guide.failed);
       if (page === 1) status.value = 'error';
     } finally {
       if (requestId === latest) loadingMore.value = false;

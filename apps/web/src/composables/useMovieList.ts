@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue';
 import { describeError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
+import { t } from '@/lib/i18n';
 
 export function useMovieList(kind: 'trending' | 'popular') {
   const cache = useMovieCacheStore();
@@ -18,7 +19,7 @@ export function useMovieList(kind: 'trending' | 'popular') {
       ids.value = list.movies.map((movie) => movie.tmdbId);
       status.value = 'ready';
     } catch (caught) {
-      error.value = describeError(caught, 'This list could not be loaded.');
+      error.value = describeError(caught, t.home.listFailed);
       status.value = 'error';
     }
   }

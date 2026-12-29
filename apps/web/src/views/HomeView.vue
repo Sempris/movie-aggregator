@@ -9,6 +9,8 @@ import { useDiscover } from '@/composables/useDiscover';
 import { useMovieList } from '@/composables/useMovieList';
 import { useMovieSearch } from '@/composables/useMovieSearch';
 import { useSystemStatus } from '@/composables/useSystemStatus';
+import { genreName } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 const route = useRoute();
 const query = computed(() => (typeof route.query['q'] === 'string' ? route.query['q'] : ''));
@@ -39,9 +41,9 @@ const catalogMissing = computed(
 <template>
   <div class="mx-auto flex max-w-7xl flex-col gap-12 px-4 py-8 sm:px-6">
     <section v-if="searching" class="flex flex-col gap-6" aria-live="polite">
-      <h1 class="display-condensed text-3xl">Results for “{{ query.trim() }}”</h1>
+      <h1 class="display-condensed text-3xl">{{ t.home.resultsFor(query.trim()) }}</h1>
       <p v-if="search.result.value?.origin === 'local'" class="text-sm text-ink-2">
-        The movie catalog can't be searched right now, so these are titles already in RateMix.
+        {{ t.home.searchOffline }}
       </p>
       <p v-if="search.status.value === 'error'" class="text-alert">{{ search.error.value }}</p>
       <ul
@@ -59,7 +61,7 @@ const catalogMissing = computed(
         v-else-if="search.status.value === 'ready' && search.movies.value.length === 0"
         class="text-ink-2"
       >
-        No titles match “{{ query.trim() }}”. Check the spelling or try the original title.
+        {{ t.home.noMatches(query.trim()) }}
       </p>
       <ul v-else class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 lg:grid-cols-6">
         <li v-for="movie in search.movies.value" :key="movie.tmdbId">
@@ -72,11 +74,10 @@ const catalogMissing = computed(
       <section class="flex flex-col gap-6" aria-labelledby="hero-heading">
         <div class="flex max-w-3xl flex-col gap-3">
           <h1 id="hero-heading" class="display-condensed text-4xl leading-none sm:text-5xl">
-            Mix your own movie score
+            {{ t.home.title }}
           </h1>
           <p class="max-w-[62ch] text-lg text-ink-2">
-            TMDB, IMDb, Rotten Tomatoes, Metacritic and Trakt, side by side. Turn sources on or off
-            and set how much each one counts. Your score updates on every title.
+            {{ t.home.intro }}
           </p>
         </div>
 
@@ -110,7 +111,8 @@ const catalogMissing = computed(
           </RouterLink>
           <div class="flex flex-col gap-2" :class="featured ? '' : 'lg:col-span-2'">
             <p v-if="featured" class="text-sm text-ink-2 lg:hidden">
-              Showing scores for
+              {{ t.home.showingFor }}
+
               <RouterLink
                 :to="{ name: 'movie', params: { tmdbId: featured.tmdbId } }"
                 class="font-semibold text-ink underline underline-offset-2"
@@ -129,21 +131,20 @@ const catalogMissing = computed(
         data-testid="guide-banner"
       >
         <div class="flex max-w-2xl flex-col gap-1">
-          <h2 id="guide-heading" class="display-condensed text-2xl">Not sure what to watch?</h2>
+          <h2 id="guide-heading" class="display-condensed text-2xl">{{ t.home.guideTitle }}</h2>
           <p class="text-ink-2">
-            Answer a few quick questions about your mood, your time and your streaming services, and
-            get a list of movies that fit.
+            {{ t.home.guideText }}
           </p>
         </div>
         <RouterLink
           :to="{ name: 'guide' }"
           class="rounded-sm bg-accent px-5 py-2.5 font-semibold text-on-accent hover:bg-accent-hover"
-          >Find a movie</RouterLink
+          >{{ t.home.guideButton }}</RouterLink
         >
       </section>
 
       <MovieRail
-        title="Trending today"
+        :title="t.home.trending"
         :movies="trending.movies.value"
         :status="trending.status.value"
         :error="trending.error.value"
@@ -151,7 +152,7 @@ const catalogMissing = computed(
       />
       <MovieRail
         v-if="showGenreTop"
-        :title="`Top rated in ${randomGenre.name}`"
+        :title="t.home.topIn(genreName(randomGenre.name))"
         :movies="genreTop.movies.value"
         :status="genreTop.status.value"
         :error="genreTop.error.value"
@@ -159,7 +160,7 @@ const catalogMissing = computed(
         @retry="genreTop.reload"
       />
       <MovieRail
-        title="Popular"
+        :title="t.home.popular"
         :movies="popular.movies.value"
         :status="popular.status.value"
         :error="popular.error.value"

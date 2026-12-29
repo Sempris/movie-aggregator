@@ -3,6 +3,7 @@ import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { usePendingPoll } from '@/composables/usePendingPoll';
 import { describeError, isTrpcError, trpc } from '@/lib/trpc';
 import { useMovieCacheStore } from '@/stores/movieCache';
+import { t } from '@/lib/i18n';
 
 export interface DiscoverFilter {
   genre?: string;
@@ -83,7 +84,7 @@ export function useDiscover(filter: MaybeRefOrGetter<DiscoverFilter | null>) {
       poll.schedule();
     } catch (caught) {
       if (requestId !== latest) return;
-      error.value = describeError(caught, 'This list could not be loaded.');
+      error.value = describeError(caught, t.home.listFailed);
       if (next === 1) {
         status.value = 'error';
         notFound.value = isTrpcError(caught) && caught.data?.code === 'NOT_FOUND';

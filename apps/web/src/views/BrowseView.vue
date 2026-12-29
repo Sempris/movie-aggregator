@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import {
-  type BrowseSort,
-  decadeLabel,
-  findGenre,
-  isDecade,
-  isPersonRoleFilter,
-} from '@ratemix/shared';
+import { type BrowseSort, findGenre, isDecade, isPersonRoleFilter } from '@ratemix/shared';
 import { useTitle } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import MovieCard from '@/components/MovieCard.vue';
 import { type DiscoverFilter, useDiscover } from '@/composables/useDiscover';
+import { departmentName, genreName, roleName } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 /**
  * A list of movies in one genre (/genres/horror), decade (/decades/1980s), theme
@@ -46,13 +42,13 @@ const list = useDiscover(filter);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const heading = computed(() => {
-  if (genre.value) return genre.value.name;
-  if (validDecade.value !== null) return `The ${decadeLabel(validDecade.value)}`;
-  if (props.keyword) return list.theme.value ? capitalize(list.theme.value.name) : 'Theme';
-  if (props.person) return list.person.value?.name ?? 'Movies';
+  if (genre.value) return genreName(genre.value.name);
+  if (validDecade.value !== null) return t.browse.decade(validDecade.value);
+  if (props.keyword) return list.theme.value ? capitalize(list.theme.value.name) : t.browse.theme;
+  if (props.person) return list.person.value?.name ?? t.browse.movies;
   return '';
 });
-const kindLabel = computed(() => (props.keyword ? 'Theme' : null));
+const kindLabel = computed(() => (props.keyword ? t.browse.theme : null));
 const personInfo = computed(() => (props.person ? list.person.value : null));
 // Hidden if TMDB's image server fails; initials take its place.
 const photoFailed = ref(false);
@@ -72,18 +68,15 @@ const initials = (name: string) =>
     .toUpperCase();
 const departmentLabel = computed(() => {
   const department = personInfo.value?.knownFor;
-  return department ? `Known for ${department.toLowerCase()}` : null;
+  return department ? t.browse.knownFor(departmentName(department)) : null;
 });
 useTitle(computed(() => (heading.value ? `${heading.value} · RateMix` : 'RateMix')));
 
-const countText = computed(() => {
-  const count = list.totalResults.value;
-  return `${count.toLocaleString('en-US')} ${count === 1 ? 'title' : 'titles'}`;
-});
+const countText = computed(() => t.browse.count(list.totalResults.value));
 
 const sorts: Array<{ id: BrowseSort; label: string }> = [
-  { id: 'top', label: 'Top rated' },
-  { id: 'popular', label: 'Most popular' },
+  { id: 'top', label: t.browse.topRated },
+  { id: 'popular', label: t.browse.mostPopular },
 ];
 
 function setSort(next: BrowseSort) {
@@ -100,8 +93,8 @@ const roleOptions = computed(() => {
   // A role filter only helps when they have more than one kind of work.
   if (roles.length < 2) return [];
   return [
-    ...roles.map((role) => ({ slug: role.slug, label: `${role.label} (${role.count})` })),
-    { slug: 'all', label: 'All roles' },
+    ...roles.map((role) => ({ slug: role.slug, label: `${roleName(role)} (${role.count})` })),
+    { slug: 'all', label: t.browse.allRoles },
   ];
 });
 </script>
@@ -109,8 +102,8 @@ const roleOptions = computed(() => {
 <template>
   <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
     <div v-if="!filter || list.notFound.value" class="flex max-w-xl flex-col gap-3 py-12">
-      <h1 class="display-condensed text-3xl">This list doesn't exist</h1>
-      <p class="text-ink-2">Pick a genre or a decade from the rows at the top of the page.</p>
+      <h1 class="display-condensed text-3xl">{{ t.browse.notFound }}</h1>
+      <p class="text-ink-2">{{ t.browse.notFoundText }}</p>
     </div>
 
     <template v-else>
@@ -146,12 +139,14 @@ const roleOptions = computed(() => {
                 {{
                   sort === 'top'
                     ? person
-                      ? 'highest rated on TMDB first'
-                      : 'highest rated on TMDB first, among well-known titles'
-                    : 'most popular on TMDB right now first'
+                      ? t.browse.byPerson
+                      : t.browse.byRating
+                    : t.browse.byPopularity
                 }}
               </template>
-              <template v-else-if="list.status.value === 'loading'">Loading…</template>
+              <template v-else-if="list.status.value === 'loading'">{{
+                t.common.loading
+              }}</template>
             </p>
             <p v-if="personInfo" class="flex flex-wrap gap-x-4 text-sm">
               <span v-if="departmentLabel" class="text-ink-2" data-testid="person-department">{{
@@ -162,12 +157,16 @@ const roleOptions = computed(() => {
                 target="_blank"
                 rel="noopener"
                 class="font-semibold underline underline-offset-4"
-                >View on TMDB</a
+                >{{ t.movie.onTmdb }}</a
               >
             </p>
           </div>
         </div>
-        <div class="flex rounded-sm border border-seam bg-strip p-1" role="group" aria-label="Sort">
+        <div
+          class="flex rounded-sm border border-seam bg-strip p-1"
+          role="group"
+          :aria-label="t.browse.sort"
+        >
           <button
             v-for="option in sorts"
             :key="option.id"
@@ -186,7 +185,7 @@ const roleOptions = computed(() => {
         v-if="roleOptions.length"
         class="flex flex-wrap gap-2"
         role="group"
-        aria-label="Kind of work"
+        :aria-label="t.browse.kindOfWork"
         data-testid="person-roles"
       >
         <button
@@ -210,7 +209,7 @@ const roleOptions = computed(() => {
         v-if="list.origin.value === 'local' && list.status.value === 'ready'"
         class="text-sm text-ink-2"
       >
-        The movie catalog can't be reached right now, so these are titles already in RateMix.
+        {{ t.common.catalogOffline }}
       </p>
 
       <p v-if="list.status.value === 'error'" class="text-sm text-alert">
@@ -220,7 +219,7 @@ const roleOptions = computed(() => {
           class="ml-2 font-semibold underline underline-offset-4"
           @click="list.reload"
         >
-          Try again
+          {{ t.common.tryAgain }}
         </button>
       </p>
       <ul
@@ -234,7 +233,7 @@ const roleOptions = computed(() => {
           class="aspect-[2/3] animate-pulse rounded-sm bg-well"
         />
       </ul>
-      <p v-else-if="list.movies.value.length === 0" class="text-ink-2">No titles found here yet.</p>
+      <p v-else-if="list.movies.value.length === 0" class="text-ink-2">{{ t.browse.empty }}</p>
       <template v-else>
         <ul
           class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 lg:grid-cols-6"
@@ -252,7 +251,7 @@ const roleOptions = computed(() => {
           :disabled="list.loadingMore.value"
           @click="list.loadMore"
         >
-          {{ list.loadingMore.value ? 'Loading…' : 'Load more' }}
+          {{ list.loadingMore.value ? t.common.loading : t.browse.loadMore }}
         </button>
       </template>
     </template>

@@ -33,10 +33,10 @@ defineEmits<{ cookieSettings: [] }>();
   <h2>Storage in your browser</h2>
   <p>
     To remember your settings, the site stores your rating mix, your choice of day or night mode,
-    your decision about cookies and a note of whether you're signed in, all in your browser (local
-    storage). If you sign in, a sign-in cookie is added that expires at most 30 days after your last
-    visit. This is necessary for the functions you asked for (§ 25(2) no. 2 TDDDG). You can delete
-    this data in your browser at any time.
+    your language, your decision about cookies and a note of whether you're signed in, all in your
+    browser (local storage). If you sign in, a sign-in cookie is added that expires at most 30 days
+    after your last visit. This is necessary for the functions you asked for (§ 25(2) no. 2 TDDDG).
+    You can delete this data in your browser at any time.
   </p>
 
   <h2>Account</h2>

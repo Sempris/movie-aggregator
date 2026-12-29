@@ -16,7 +16,8 @@ import {
   SwitchThumb,
 } from 'reka-ui';
 import { computed } from 'vue';
-import { channelColor, formatPercent, formatWeight } from '@/lib/format';
+import { channelColor, formatPercent, formatRaw, formatWeight } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{
   source: RatingSourceDto;
@@ -39,9 +40,9 @@ const color = computed(() => channelColor(props.source.id));
 const sliderValue = computed(() => [Math.max(WEIGHT_UI_MIN, props.preference.weight)]);
 const readout = computed(() => {
   if (props.rating === undefined) return null;
-  if (props.rating) return props.rating.rawDisplay;
-  if (!props.source.available) return 'Not set up';
-  return props.pending ? 'Loading' : 'No score';
+  if (props.rating) return formatRaw(props.rating.rawDisplay);
+  if (!props.source.available) return t.mixer.notSetUp;
+  return props.pending ? t.mixer.loading : t.mixer.noScore;
 });
 
 function onWeight(value: number[] | undefined) {
@@ -64,7 +65,7 @@ function onWeight(value: number[] | undefined) {
     <div :class="vertical ? 'min-h-10' : 'col-span-2 flex items-baseline gap-2'">
       <p class="text-sm leading-tight font-semibold">{{ source.displayName }}</p>
       <p v-if="source.deliveredVia" class="text-xs leading-tight text-ink-2">
-        via {{ source.deliveredVia }}
+        {{ t.mixer.via(source.deliveredVia) }}
       </p>
     </div>
 
@@ -75,7 +76,9 @@ function onWeight(value: number[] | undefined) {
         vertical ? 'min-h-7 text-xl' : 'text-right text-lg',
         rating ? 'text-ink' : 'text-sm font-medium text-ink-2 [font-stretch:100%]',
       ]"
-      :aria-label="rating ? `${source.displayName} score ${rating.rawDisplay}` : undefined"
+      :aria-label="
+        rating ? t.mixer.sourceScore(source.displayName, formatRaw(rating.rawDisplay)) : undefined
+      "
     >
       <span
         v-if="pending && !rating"
@@ -87,14 +90,14 @@ function onWeight(value: number[] | undefined) {
 
     <SwitchRoot
       :model-value="preference.enabled"
-      :aria-label="`Include ${source.displayName} in your score`"
+      :aria-label="t.mixer.include(source.displayName)"
       class="inline-flex h-7 items-center gap-2 rounded-sm border border-seam bg-panel px-2 text-xs font-semibold transition-colors hover:border-ink-2"
       @update:model-value="(value: boolean) => emit('update:enabled', value)"
     >
       <SwitchThumb
         class="size-2.5 rounded-full bg-seam transition-[background-color,box-shadow] data-[state=checked]:bg-(--ch) data-[state=checked]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ch)_28%,transparent)]"
       />
-      <span class="w-6 text-left">{{ preference.enabled ? 'On' : 'Off' }}</span>
+      <span class="w-6 text-left">{{ preference.enabled ? t.mixer.on : t.mixer.off }}</span>
     </SwitchRoot>
 
     <SliderRoot
@@ -117,7 +120,7 @@ function onWeight(value: number[] | undefined) {
         />
       </SliderTrack>
       <SliderThumb
-        :aria-label="`${source.displayName} weight`"
+        :aria-label="t.mixer.weight(source.displayName)"
         :aria-valuetext="formatWeight(preference.weight)"
         class="block rounded-[3px] border border-ink/40 bg-(--ch) shadow-[0_1px_0_rgb(0_0_0/0.25)] transition-transform active:scale-95"
         :class="vertical ? 'h-4 w-8' : 'h-8 w-4'"
@@ -149,7 +152,7 @@ function onWeight(value: number[] | undefined) {
         </span>
         <span
           class="numerals w-9 text-right text-sm"
-          :aria-label="`${formatPercent(share ?? 0)} of your score`"
+          :aria-label="t.mixer.share(formatPercent(share ?? 0))"
         >
           {{ share === null ? '–' : formatPercent(share) }}
         </span>

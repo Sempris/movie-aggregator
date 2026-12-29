@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { theme, toggleTheme } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
-const label = computed(() =>
-  theme.value === 'night' ? 'Switch to day mode' : 'Switch to night mode',
-);
+const label = computed(() => (theme.value === 'night' ? t.header.dayMode : t.header.nightMode));
 </script>
 
 <template>
