@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { type CreditsDto, type PersonDto, type WriterDto, slugify } from '@ratemix/shared';
+import { type CreditsDto, type PersonDto, slugify } from '@ratemix/shared';
 import { computed, reactive } from 'vue';
+import { writingJob } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 /** Key crew and the top-billed cast, right under a movie's title and description. */
 const props = defineProps<{ credits: CreditsDto }>();
@@ -19,24 +21,22 @@ const personRoute = (person: PersonDto, role: string) => ({
   query: { role },
 });
 
-const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
-
 const crew = computed<CrewRow[]>(() => {
   const { directors, writers, music, cinematography } = props.credits;
-  const writerNote = (writer: WriterDto) => (writer.job === 'Writer' ? undefined : writer.job);
+
   return [
     {
-      label: plural(directors.length, 'Director', 'Directors'),
+      label: t.movie.crew.director(directors.length),
       role: 'directing',
       people: directors,
     },
     {
-      label: plural(writers.length, 'Writer', 'Writers'),
+      label: t.movie.crew.writer(writers.length),
       role: 'writing',
-      people: writers.map((writer) => ({ ...writer, note: writerNote(writer) })),
+      people: writers.map((writer) => ({ ...writer, note: writingJob(writer.job) })),
     },
-    { label: 'Music', role: 'sound', people: music },
-    { label: 'Cinematography', role: 'camera', people: cinematography },
+    { label: t.movie.crew.music, role: 'sound', people: music },
+    { label: t.movie.crew.camera, role: 'camera', people: cinematography },
   ].filter((row) => row.people.length > 0);
 });
 
@@ -53,7 +53,7 @@ const initials = (name: string) =>
 </script>
 
 <template>
-  <section class="flex flex-col gap-5" aria-label="Cast and crew" data-testid="credits">
+  <section class="flex flex-col gap-5" :aria-label="t.movie.castAndCrew" data-testid="credits">
     <dl
       v-if="crew.length"
       class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1.5 text-sm"
@@ -74,7 +74,7 @@ const initials = (name: string) =>
     </dl>
 
     <div v-if="credits.cast.length" class="flex flex-col gap-3">
-      <h2 class="text-sm font-semibold text-ink-2">Cast</h2>
+      <h2 class="text-sm font-semibold text-ink-2">{{ t.movie.cast }}</h2>
       <ul class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="cast">
         <li v-for="member in credits.cast" :key="member.tmdbId">
           <RouterLink

@@ -2,6 +2,7 @@
 import { nextTick, useId, watch } from 'vue';
 import { useScrollArrows } from '@/composables/useScrollArrows';
 import type { BrowseItem } from '@/lib/browse';
+import { t } from '@/lib/i18n';
 
 /** One header row of browse links (genres or decades) that scrolls sideways with arrows. */
 const props = defineProps<{ label: string; items: BrowseItem[] }>();
@@ -76,7 +77,7 @@ watch(
           type="button"
           :class="arrowClass"
           :aria-controls="listId"
-          :aria-label="`Scroll ${label.toLowerCase()} left`"
+          :aria-label="t.header.scrollLeft(t.header.rowName(label))"
           @click="scrollPage(-1)"
         >
           <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true">
@@ -103,7 +104,7 @@ watch(
           type="button"
           :class="arrowClass"
           :aria-controls="listId"
-          :aria-label="`Scroll ${label.toLowerCase()} right`"
+          :aria-label="t.header.scrollRight(t.header.rowName(label))"
           @click="scrollPage(1)"
         >
           <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true">

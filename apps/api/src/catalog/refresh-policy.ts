@@ -53,7 +53,7 @@ export function selectDueForRefresh(
 }
 
 type SyncView = Pick<CachedMovie, 'imdbId' | 'detailsFetchedAt' | 'syncs'> &
-  Partial<Pick<CachedMovie, 'credits' | 'themes' | 'germany' | 'awards'>>;
+  Partial<Pick<CachedMovie, 'credits' | 'themes' | 'germany' | 'awards' | 'germanFetchedAt'>>;
 
 /** Titles stored before credits (or German offers) existed refetch TMDB details, at most this often. */
 const CREDITS_BACKFILL_RETRY_MS = HOUR_MS;
@@ -95,11 +95,11 @@ export function providersNeedingFetch(
         return unblocked || olderThan(sync.lastAttemptAt, SKIPPED_RETRY_MS);
       }
       case 'ok':
-        // Details fetched before cast, crew, themes or German offers were stored: fetch once more.
+        // Details from before cast, crew, themes, German offers or texts were stored: fetch once more.
         if (
           provider === 'tmdb' &&
           movie.detailsFetchedAt !== null &&
-          (!movie.credits || !movie.themes || !movie.germany)
+          (!movie.credits || !movie.themes || !movie.germany || !movie.germanFetchedAt)
         ) {
           return olderThan(sync.lastAttemptAt, CREDITS_BACKFILL_RETRY_MS);
         }

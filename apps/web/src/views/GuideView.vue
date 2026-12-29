@@ -2,7 +2,6 @@
 import {
   GUIDE_ANY,
   type GuideAnswers,
-  type GuideDropped,
   type GuideQuestionId,
   guideOptions,
   guideQuestions,
@@ -13,13 +12,9 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import GuideResultCard from '@/components/GuideResultCard.vue';
 import { useGuideResults } from '@/composables/useGuideResults';
-import {
-  GUIDE_ANY_LABELS,
-  GUIDE_QUESTIONS,
-  answerSummary,
-  answersFromQuery,
-  answersToQuery,
-} from '@/lib/guide';
+import { answerSummary, answersFromQuery, answersToQuery } from '@/lib/guide';
+import { guideOptionText } from '@/lib/labels';
+import { intlLocale, t } from '@/lib/i18n';
 
 /** The movie guide: one question at a time, then movies that fit. All answers are in the address. */
 const route = useRoute();
@@ -35,14 +30,20 @@ const editing = computed(
     ) ?? null,
 );
 const question = computed(() => editing.value ?? nextGuideQuestion(answers.value));
-const options = computed(() => (question.value ? guideOptions(question.value, answers.value) : []));
+const options = computed(() =>
+  question.value
+    ? guideOptions(question.value, answers.value).map((option) =>
+        guideOptionText(question.value!, option),
+      )
+    : [],
+);
 const summary = computed(() => answerSummary(answers.value));
 
 const progress = computed(() => {
   if (!question.value || editing.value) return null;
   const position = questions.value.indexOf(question.value) + 1;
   // How many there are depends on who is watching.
-  return position === 1 ? 'Question 1' : `Question ${position} of ${questions.value.length}`;
+  return t.guide.progress(position, questions.value.length);
 });
 
 function go(next: GuideAnswers, edit?: GuideQuestionId) {
@@ -96,35 +97,23 @@ const list = useGuideResults(computed(() => (question.value ? null : answers.val
 const countText = computed(() => {
   const total = list.totalResults.value;
   if (list.dropped.value.length > 0) return '';
-  if (total === null) return 'The best of each kind.';
-  return `${total.toLocaleString('en-US')} ${total === 1 ? 'movie matches' : 'movies match'}.`;
+  if (total === null) return t.guide.bestOfEach;
+  return t.guide.matches(total);
 });
-const DROPPED_TEXT: Record<GuideDropped, string> = {
-  era: 'from other years',
-  length: 'of other lengths',
-  kind: 'of other kinds',
-  style: 'in the other style',
-  story: 'with other stories',
-};
 const droppedText = computed(() => {
   if (list.dropped.value.length === 0) return null;
   const exact = list.results.value.filter((result) => result.matchesAll).length;
-  const others = new Intl.ListFormat('en', { type: 'disjunction' }).format(
-    list.dropped.value.map((entry) => DROPPED_TEXT[entry]),
+  const others = new Intl.ListFormat(intlLocale, { type: 'disjunction' }).format(
+    list.dropped.value.map((entry) => t.guide.dropped[entry]),
   );
-  if (exact === 0) return `No movie matched every answer, so here are some ${others}.`;
-  const start =
-    exact === 1
-      ? 'Only 1 movie matches every answer. It comes'
-      : `Only ${exact} movies match every answer. They come`;
-  return `${start} first, followed by movies ${others}.`;
+  return exact === 0 ? t.guide.noneExact(others) : t.guide.fewExact(exact, others);
 });
 
 useTitle(
   computed(() =>
     question.value
-      ? `${GUIDE_QUESTIONS[question.value].title} · Movie guide · RateMix`
-      : 'Movies for you · RateMix',
+      ? `${t.guide.questions[question.value].title} · ${t.guide.title} · RateMix`
+      : `${t.guide.results} · RateMix`,
   ),
 );
 </script>
@@ -142,16 +131,16 @@ useTitle(
         type="button"
         class="rounded-full border px-3 py-1.5 text-sm font-semibold hover:border-ink-2"
         :class="editing === entry.id ? 'border-ink bg-strip' : 'border-seam bg-strip'"
-        :aria-label="`${GUIDE_QUESTIONS[entry.id].short}: ${entry.text}. Change`"
+        :aria-label="t.guide.change(t.guide.questions[entry.id].short, entry.text)"
         @click="go(answers, entry.id)"
       >
-        <span class="font-normal text-ink-2">{{ GUIDE_QUESTIONS[entry.id].short }}</span>
+        <span class="font-normal text-ink-2">{{ t.guide.questions[entry.id].short }}</span>
         {{ entry.text }}
       </button>
       <RouterLink
         :to="{ name: 'guide' }"
         class="px-2 py-1.5 text-sm font-semibold underline underline-offset-4"
-        >Start again</RouterLink
+        >{{ t.guide.startAgain }}</RouterLink
       >
     </div>
 
@@ -171,10 +160,10 @@ useTitle(
           tabindex="-1"
           class="display-condensed text-4xl leading-none outline-none sm:text-5xl"
         >
-          {{ GUIDE_QUESTIONS[question].title }}
+          {{ t.guide.questions[question].title }}
         </h1>
         <p v-if="question === 'services'" class="text-ink-2">
-          Pick all you have. Offers are for Germany.
+          {{ t.guide.servicesHint }}
         </p>
       </div>
 
@@ -222,7 +211,7 @@ useTitle(
           :disabled="services.length === 0"
           @click="go({ ...answers, services })"
         >
-          Show my movies
+          {{ t.guide.show }}
         </button>
         <button
           type="button"
@@ -230,7 +219,7 @@ useTitle(
           data-testid="guide-skip"
           @click="skip"
         >
-          {{ GUIDE_ANY_LABELS[question] }}
+          {{ t.guide.questions[question].any }}
         </button>
         <button
           v-if="summary.length"
@@ -238,7 +227,7 @@ useTitle(
           class="px-2 py-2.5 font-semibold underline underline-offset-4"
           @click="back"
         >
-          {{ editing ? 'Keep my answer' : 'Back' }}
+          {{ editing ? t.guide.keep : t.guide.back }}
         </button>
       </div>
     </section>
@@ -256,17 +245,13 @@ useTitle(
           tabindex="-1"
           class="display-condensed text-4xl leading-none outline-none sm:text-5xl"
         >
-          Movies for you
+          {{ t.guide.results }}
         </h1>
         <p class="text-ink-2" role="status">
-          <template v-if="list.status.value === 'loading'">Finding movies that fit…</template>
+          <template v-if="list.status.value === 'loading'">{{ t.guide.finding }}</template>
           <template v-else-if="list.status.value === 'ready' && list.results.value.length">
             {{ countText }}
-            {{
-              list.settling.value
-                ? 'Some scores are still loading; the best for your mix move to the top when they arrive.'
-                : 'The best for your mix come first.'
-            }}
+            {{ list.settling.value ? t.guide.settling : t.guide.sorted }}
           </template>
         </p>
         <p
@@ -285,7 +270,7 @@ useTitle(
           class="ml-2 font-semibold underline underline-offset-4"
           @click="list.reload"
         >
-          Try again
+          {{ t.common.tryAgain }}
         </button>
       </p>
       <ul
@@ -300,9 +285,7 @@ useTitle(
         />
       </ul>
       <p v-else-if="list.results.value.length === 0" class="max-w-[62ch] text-lg">
-        No movies fit these answers. Change one of them above{{
-          answers.services?.length ? '; adding a streaming service helps most' : ''
-        }}.
+        {{ answers.services?.length ? t.guide.emptyServices : t.guide.empty }}
       </p>
       <template v-else>
         <ul
@@ -321,18 +304,17 @@ useTitle(
           :disabled="list.loadingMore.value"
           @click="list.loadMore"
         >
-          {{ list.loadingMore.value ? 'Loading…' : 'More movies' }}
+          {{ list.loadingMore.value ? t.common.loading : t.guide.more }}
         </button>
         <p class="text-xs text-ink-2">
-          Streaming offers from
-          <a
+          {{ t.guide.offersBefore
+          }}<a
             href="https://www.justwatch.com/de"
             target="_blank"
             rel="noopener"
             class="underline underline-offset-2"
             >JustWatch</a
-          >
-          via TMDB.
+          >{{ t.guide.offersAfter }}
         </p>
       </template>
     </section>

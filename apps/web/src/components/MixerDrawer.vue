@@ -13,6 +13,7 @@ import { useRoute } from 'vue-router';
 import { useMovieCacheStore } from '@/stores/movieCache';
 import { useUiStore } from '@/stores/ui';
 import MixerConsole from './MixerConsole.vue';
+import { t } from '@/lib/i18n';
 
 const ui = useUiStore();
 const route = useRoute();
@@ -34,17 +35,17 @@ const movie = computed(() =>
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <DialogTitle class="display-condensed text-2xl">Your mix</DialogTitle>
+            <DialogTitle class="display-condensed text-2xl">{{ t.header.yourMix }}</DialogTitle>
             <DialogDescription class="text-sm text-ink-2">
-              Changes apply to every title right away.
+              {{ t.mixer.drawerText }}
             </DialogDescription>
             <p v-if="movie" class="mt-1 text-sm">
-              Showing scores for <span class="font-semibold">{{ movie.title }}</span>
+              {{ t.home.showingFor }} <span class="font-semibold">{{ movie.title }}</span>
             </p>
           </div>
-          <DialogClose class="rounded-sm px-2 py-1 text-sm font-semibold hover:bg-strip"
-            >Close</DialogClose
-          >
+          <DialogClose class="rounded-sm px-2 py-1 text-sm font-semibold hover:bg-strip">{{
+            t.common.close
+          }}</DialogClose>
         </div>
         <MixerConsole layout="rows" :movie="movie" />
       </DialogContent>

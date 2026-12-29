@@ -6,6 +6,7 @@ import { channelColor } from '@/lib/format';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
 import { useSourcesStore } from '@/stores/sources';
 import ScoreBadge from './ScoreBadge.vue';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{ movie: MovieSummaryDto }>();
 const composite = useCompositeScore(() => props.movie);
@@ -22,7 +23,7 @@ const channels = computed(() =>
 );
 const coverage = computed(() => {
   const used = composite.value?.contributions.length ?? 0;
-  return `Based on ${used} of ${channels.value.filter((channel) => channel.enabled).length} sources you have on`;
+  return t.score.basedOn(used, channels.value.filter((channel) => channel.enabled).length);
 });
 </script>
 
@@ -42,7 +43,7 @@ const coverage = computed(() => {
       <span
         v-else
         class="absolute inset-0 grid place-items-center p-3 text-center text-sm text-ink-2"
-        >No poster</span
+        >{{ t.common.noPoster }}</span
       >
       <ScoreBadge
         class="absolute bottom-2 left-2"

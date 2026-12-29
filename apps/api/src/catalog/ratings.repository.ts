@@ -213,7 +213,7 @@ export class RatingsRepository {
 
   /**
    * Titles whose TMDB details were stored before cast, crew, themes, the FSK rating and German
-   * offers were (credits, themes or germany NULL),
+   * offers or texts were (one of them NULL),
    * most relevant first: recently viewed, then popular. Skips titles TMDB was asked about since
    * `attemptCutoff`, or that TMDB doesn't know, so nothing is fetched in a loop.
    */
@@ -222,7 +222,8 @@ export class RatingsRepository {
       SELECT m.id
       FROM movies m
       LEFT JOIN movie_provider_sync s ON s.movie_id = m.id AND s.provider = 'tmdb'
-      WHERE (m.credits IS NULL OR m.themes IS NULL OR m.germany IS NULL)
+      WHERE (m.credits IS NULL OR m.themes IS NULL OR m.germany IS NULL
+             OR m.german_fetched_at IS NULL)
         AND m.details_fetched_at IS NOT NULL
         AND (s.status IS NULL OR s.status = 'ok')
         AND (s.last_attempt_at IS NULL OR s.last_attempt_at < ${attemptCutoff})
@@ -257,7 +258,12 @@ export class RatingsRepository {
   /** Fallback title search over already-ingested titles. */
   async searchLocal(query: string, page: number, pageSize: number): Promise<string[]> {
     const rows = await this.prisma.movie.findMany({
-      where: { title: { contains: query, mode: 'insensitive' } },
+      where: {
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { titleDe: { contains: query, mode: 'insensitive' } },
+        ],
+      },
       orderBy: [{ popularity: { sort: 'desc', nulls: 'last' } }, { title: 'asc' }],
       skip: (page - 1) * pageSize,
       take: pageSize,

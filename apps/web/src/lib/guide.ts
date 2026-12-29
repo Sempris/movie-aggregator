@@ -7,6 +7,8 @@ import {
   guideQuestions,
 } from '@ratemix/shared';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
+import { t } from './i18n';
+import { guideOptionText } from './labels';
 
 /**
  * The movie guide's answers live in the address: /guide?who=adults&mood=think&services=netflix.prime
@@ -32,29 +34,6 @@ export function answersToQuery(answers: GuideAnswers): LocationQueryRaw {
   return { ...single, ...(services ? { services: services.join('.') || GUIDE_ANY } : {}) };
 }
 
-export const GUIDE_QUESTIONS: Record<GuideQuestionId, { title: string; short: string }> = {
-  who: { title: 'Who is watching?', short: 'Watching' },
-  mood: { title: 'What are you in the mood for?', short: 'Mood' },
-  kind: { title: 'What kind?', short: 'Kind' },
-  story: { title: 'What kind of story?', short: 'Story' },
-  style: { title: 'Animated, or with real actors?', short: 'Style' },
-  length: { title: 'How much time do you have?', short: 'Length' },
-  era: { title: 'New or old?', short: 'Years' },
-  services: { title: 'Where can you watch?', short: 'Watch on' },
-};
-
-/** What skipping each question means, as a button and in the summary of answers. */
-export const GUIDE_ANY_LABELS: Record<GuideQuestionId, string> = {
-  who: 'Anyone',
-  mood: 'Any mood',
-  kind: 'A mix of all',
-  story: 'Any story',
-  style: 'Either',
-  length: 'Any length',
-  era: 'Any year',
-  services: 'Anywhere',
-};
-
 /** The answers given, labelled, in question order. */
 export function answerSummary(answers: GuideAnswers): Array<{ id: GuideQuestionId; text: string }> {
   return guideQuestions(answers).flatMap((id) => {
@@ -64,8 +43,8 @@ export function answerSummary(answers: GuideAnswers): Array<{ id: GuideQuestionI
       .filter((option) =>
         Array.isArray(value) ? value.includes(option.slug) : value === option.slug,
       )
-      .map((option) => option.label);
-    return [{ id, text: labels.join(', ') || GUIDE_ANY_LABELS[id] }];
+      .map((option) => guideOptionText(id, option).label);
+    return [{ id, text: labels.join(', ') || t.guide.questions[id].any }];
   });
 }
 

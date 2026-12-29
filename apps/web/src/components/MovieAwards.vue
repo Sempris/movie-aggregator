@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { AwardsDto } from '@ratemix/shared';
 import { computed } from 'vue';
+import { awardHeadline } from '@/lib/labels';
+import { t } from '@/lib/i18n';
 
 /** IMDb's awards summary: the headline award (Oscars first), then all wins and nominations. */
 const props = defineProps<{ awards: AwardsDto }>();
 
-const plural = (n: number, word: string) =>
-  `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
-
 const totals = computed(() =>
   [
-    props.awards.wins !== null ? plural(props.awards.wins, 'win') : null,
-    props.awards.nominations !== null ? plural(props.awards.nominations, 'nomination') : null,
+    props.awards.wins !== null ? t.movie.awardWins(props.awards.wins) : null,
+    props.awards.nominations !== null ? t.movie.awardNominations(props.awards.nominations) : null,
   ].filter((part): part is string => Boolean(part)),
 );
 const parsed = computed(() => Boolean(props.awards.headline) || totals.value.length > 0);
@@ -19,7 +18,7 @@ const parsed = computed(() => Boolean(props.awards.headline) || totals.value.len
 
 <template>
   <section class="flex flex-col gap-2" aria-labelledby="awards-heading" data-testid="awards">
-    <h2 id="awards-heading" class="text-sm font-semibold text-ink-2">Awards</h2>
+    <h2 id="awards-heading" class="text-sm font-semibold text-ink-2">{{ t.movie.awards }}</h2>
     <div class="flex items-start gap-3">
       <svg
         viewBox="0 0 24 24"
@@ -37,10 +36,10 @@ const parsed = computed(() => Boolean(props.awards.headline) || totals.value.len
       </svg>
       <p v-if="parsed" class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span v-if="awards.headline" class="font-semibold" data-testid="awards-headline">{{
-          awards.headline
+          awardHeadline(awards)
         }}</span>
         <span v-if="totals.length" class="text-sm text-ink-2" data-testid="awards-totals">
-          {{ totals.join(' · ') }}{{ awards.headline ? ' in total' : '' }}
+          {{ awards.headline ? t.movie.inTotal(totals.join(' · ')) : totals.join(' · ') }}
         </span>
       </p>
       <p v-else class="text-sm">{{ awards.text }}</p>

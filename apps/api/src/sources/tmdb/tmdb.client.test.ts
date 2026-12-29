@@ -10,6 +10,7 @@ import {
   fskFromTmdb,
   germanyFromTmdb,
   metadataFromDetails,
+  metadataFromSummary,
   pickTrailer,
   tmdbImageUrl,
   tmdbRating,
@@ -24,7 +25,8 @@ describe('TmdbClient', () => {
       },
     ]);
     await new TmdbClient('v3key', fetchFn).searchMovies('heat');
-    expect(fetchFn).toHaveBeenCalledOnce();
+    // Once in English, once in German.
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it('sends v4 read access tokens as a Bearer header', async () => {
@@ -46,7 +48,8 @@ describe('TmdbClient', () => {
         match: (url) =>
           url.pathname.endsWith('/movie/550') &&
           url.searchParams.get('append_to_response') ===
-            'external_ids,videos,credits,keywords,release_dates,watch/providers' &&
+            'external_ids,videos,credits,keywords,release_dates,watch/providers,translations,images' &&
+          url.searchParams.get('include_image_language') === 'de' &&
           url.searchParams.get('include_video_language') === 'en,null,de',
         body: { id: 550, title: 'Fight Club' },
       },
@@ -299,5 +302,103 @@ describe('Germany: FSK rating and where to watch', () => {
     expect(germanyFromTmdb({ id: 1, title: 'X' })).toBe(null);
     expect(metadataFromDetails({ id: 1, title: 'X' })).not.toHaveProperty('germany');
     expect(metadataFromDetails(details).germany?.fsk).toBe('16');
+  });
+});
+
+describe('German texts', () => {
+  const now = new Date('2026-12-29T12:00:00Z');
+  const movie = (extra: Partial<TmdbMovieDetails>): TmdbMovieDetails => ({
+    id: 129,
+    title: 'Spirited Away',
+    original_title: '千と千尋の神隠し',
+    original_language: 'ja',
+    ...extra,
+  });
+
+  it('come from the details: title, description, poster and trailer', () => {
+    const video = { site: 'YouTube', type: 'Trailer', official: true, name: 'Trailer' };
+    expect(
+      metadataFromDetails(
+        movie({
+          translations: {
+            translations: [
+              { iso_639_1: 'de', iso_3166_1: 'AT', data: { title: 'Austria', overview: 'AT' } },
+              { iso_639_1: 'fr', iso_3166_1: 'FR', data: { title: 'Le Voyage', overview: 'FR' } },
+              {
+                iso_639_1: 'de',
+                iso_3166_1: 'DE',
+                data: { title: 'Chihiros Reise ins Zauberland', overview: '' },
+              },
+            ],
+          },
+          images: { posters: [{ file_path: '/de.jpg' }, { file_path: '/other.jpg' }] },
+          videos: {
+            results: [
+              { ...video, key: 'aaaaaaaaaaa', iso_639_1: 'en' },
+              { ...video, key: 'bbbbbbbbbbb', iso_639_1: 'de', name: 'Trailer Deutsch' },
+            ],
+          },
+        }),
+        now,
+      ),
+    ).toMatchObject({
+      title: 'Spirited Away',
+      titleDe: 'Chihiros Reise ins Zauberland',
+      overviewDe: 'AT',
+      posterPathDe: '/de.jpg',
+      trailerKey: 'aaaaaaaaaaa',
+      trailerKeyDe: 'bbbbbbbbbbb',
+      trailerNameDe: 'Trailer Deutsch',
+      germanFetchedAt: now,
+    });
+  });
+
+  it('are left empty where TMDB has none, and untouched when not asked for', () => {
+    expect(metadataFromDetails(movie({ translations: { translations: [] } }), now)).toMatchObject({
+      titleDe: null,
+      overviewDe: null,
+      posterPathDe: null,
+      trailerKeyDe: null,
+      germanFetchedAt: now,
+    });
+    expect(metadataFromDetails(movie({}), now)).not.toHaveProperty('titleDe');
+  });
+
+  it('are added to lists, without foreign titles; a failed request leaves them out', async () => {
+    const page = (results: unknown[]) => ({ page: 1, results, total_pages: 1, total_results: 2 });
+    const korean = { id: 2, original_title: '기생충', original_language: 'ko' };
+    const english = page([
+      { id: 1, title: 'The Terminator', original_title: 'The Terminator', original_language: 'en' },
+      { ...korean, title: 'Parasite' },
+    ]);
+    const inLanguage = (language: string) => (url: URL) =>
+      url.searchParams.get('language') === language;
+    const list = await new TmdbClient(
+      'k',
+      mockFetch([
+        { match: inLanguage('en-US'), body: english },
+        {
+          match: inLanguage('de-DE'),
+          body: page([
+            { id: 1, title: 'Terminator', overview: 'Eine Maschine …', poster_path: '/t.jpg' },
+            { ...korean, title: '기생충', overview: '' },
+          ]),
+        },
+      ]),
+    ).popular();
+    expect(list.map((entry) => metadataFromSummary(entry))).toMatchObject([
+      { title: 'The Terminator', titleDe: 'Terminator', posterPathDe: '/t.jpg' },
+      { title: 'Parasite', titleDe: null, overviewDe: null },
+    ]);
+
+    const withoutGerman = await new TmdbClient(
+      'k',
+      mockFetch([
+        { match: inLanguage('en-US'), body: english },
+        { match: inLanguage('de-DE'), status: 500, body: {} },
+      ]),
+    ).popular();
+    expect(withoutGerman).toHaveLength(2);
+    expect(metadataFromSummary(withoutGerman[0]!)).not.toHaveProperty('titleDe');
   });
 });

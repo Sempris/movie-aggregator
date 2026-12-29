@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { LANGUAGE_HEADER, isLanguage } from '@ratemix/shared';
 import * as Sentry from '@sentry/nestjs';
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import type { Request, RequestHandler, Response } from 'express';
@@ -53,11 +54,13 @@ export class TrpcHttpService {
     const header = req.headers.authorization;
     const bearer = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : null;
     const user = bearer ? this.auth.verifyAccessToken(bearer) : null;
+    const language = req.get(LANGUAGE_HEADER);
     const cookies = req.cookies as Record<string, string> | undefined;
 
     return {
       user,
       invalidToken: Boolean(bearer) && !user,
+      language: isLanguage(language) ? language : 'en',
       meta: { ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null },
       refreshCookie: {
         read: () => cookies?.[REFRESH_COOKIE],

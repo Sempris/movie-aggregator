@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import LegalPage from '@/components/legal/LegalPage.vue';
 import OwnerDetails from '@/components/legal/OwnerDetails.vue';
-import { legalOwner, useLegalLanguage } from '@/lib/legal';
+import { language } from '@/lib/i18n';
+import { legalOwner } from '@/lib/legal';
 
 /** Impressum, required by § 5 of Germany's Digital Services Act (DDG). */
-const language = useLegalLanguage();
 const owner = legalOwner();
 </script>
 

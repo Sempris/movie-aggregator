@@ -6,3 +6,4 @@ export * from './dto';
 export * from './schemas';
 export * from './browse';
 export * from './guide';
+export * from './language';

@@ -8,6 +8,7 @@ import type {
   DiscoverMoviesInput,
   GuideInput,
   GuideResultDto,
+  Language,
   LoginInput,
   MovieByTmdbIdInput,
   MovieDetailDto,
@@ -27,6 +28,8 @@ import type {
 
 export interface Viewer {
   userId: string | null;
+  /** The language titles, descriptions, posters and tags come back in. */
+  language: Language;
 }
 
 export interface RequestMeta {
@@ -47,8 +50,8 @@ export interface MoviesApi {
   /** Movies that fit the visitor's answers in the movie guide. */
   guide(input: GuideInput, viewer: Viewer): Promise<GuideResultDto>;
   getById(input: MovieByTmdbIdInput, viewer: Viewer): Promise<MovieDetailDto>;
-  trending(): Promise<MovieListDto>;
-  popular(): Promise<MovieListDto>;
+  trending(viewer: Viewer): Promise<MovieListDto>;
+  popular(viewer: Viewer): Promise<MovieListDto>;
 }
 
 export interface PreferencesApi {

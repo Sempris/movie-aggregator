@@ -51,6 +51,14 @@ export interface MovieMetadataPatch {
   themes?: StoredTheme[];
   /** FSK rating and where to watch in Germany. */
   germany?: StoredGermany;
+  /** German texts, poster and trailer; null where TMDB has none. */
+  titleDe?: string | null;
+  overviewDe?: string | null;
+  posterPathDe?: string | null;
+  trailerKeyDe?: string | null;
+  trailerNameDe?: string | null;
+  /** Set when the details included their German texts. */
+  germanFetchedAt?: Date;
   /** IMDb's awards summary from OMDb ("Won 4 Oscars. 160 wins & 220 nominations total"); "" for none. */
   awards?: string;
 }

@@ -39,6 +39,14 @@ model Movie {
   /// IMDb's awards summary from OMDb ("Won 4 Oscars. 160 wins & 220 nominations total");
   /// empty when there are none, null until OMDb has been asked.
   awards           String?
+  /// German texts, poster and trailer from TMDB; null where it has none (English is shown then).
+  titleDe          String?   @map("title_de")
+  overviewDe       String?   @map("overview_de")
+  posterPathDe     String?   @map("poster_path_de")
+  trailerKeyDe     String?   @map("trailer_key_de")
+  trailerNameDe    String?   @map("trailer_name_de")
+  /// Set once the details were fetched with their German texts.
+  germanFetchedAt  DateTime? @map("german_fetched_at")
   /// Set once full TMDB details (including imdb_id) have been stored.
   detailsFetchedAt DateTime? @map("details_fetched_at")
   /// Throttled "someone opened this title" marker; scheduled refreshes focus on viewed titles.

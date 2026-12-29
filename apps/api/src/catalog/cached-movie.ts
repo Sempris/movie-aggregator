@@ -26,6 +26,14 @@ export interface CachedMovie {
   germany?: StoredGermany | null;
   /** IMDb's awards summary; "" when there are none, null or missing means "not fetched yet". */
   awards?: string | null;
+  /** German texts, poster and trailer; null or missing falls back to English. */
+  titleDe?: string | null;
+  overviewDe?: string | null;
+  posterPathDe?: string | null;
+  trailerKeyDe?: string | null;
+  trailerNameDe?: string | null;
+  /** Null or missing until the details were fetched with their German texts. */
+  germanFetchedAt?: string | null;
   detailsFetchedAt: string | null;
   ratings: CachedRating[];
   syncs: CachedSync[];

@@ -6,6 +6,7 @@ import {
   type GuideInput,
   type GuideMovieDto,
   type GuideResultDto,
+  type Language,
   type PersonRoleFilter,
   type MovieByTmdbIdInput,
   type MovieDetailDto,
@@ -48,6 +49,7 @@ import {
   interleave,
 } from './guide-query';
 import { toDetailDto, toSummaryDto } from './movie-mapper';
+import { toThemeDtos } from './theme-names';
 import { toWatchProvidersDto } from './watch-platforms';
 
 const SEARCH_CACHE_SECONDS = 6 * 3600;
@@ -105,7 +107,7 @@ export class MoviesService implements MoviesApi {
    * Live TMDB catalog search (cached for a few hours), falling back to titles already
    * in Postgres when TMDB is unavailable or not configured.
    */
-  async search(input: SearchMoviesInput, _viewer: Viewer): Promise<MovieSearchDto> {
+  async search(input: SearchMoviesInput, viewer: Viewer): Promise<MovieSearchDto> {
     const query = input.query.trim();
     const now = new Date();
     const definitions = await this.sources.definitions();
@@ -121,7 +123,7 @@ export class MoviesService implements MoviesApi {
           page: input.page,
           totalPages: found.totalPages,
           origin: 'tmdb',
-          results: ordered.map((movie) => toSummaryDto(movie, definitions, now)),
+          results: ordered.map((movie) => toSummaryDto(movie, definitions, now, viewer.language)),
         };
       } catch (error) {
         this.logger.warn(
@@ -141,7 +143,7 @@ export class MoviesService implements MoviesApi {
       origin: 'local',
       results: ids.flatMap((id) => {
         const movie = movies.get(id);
-        return movie ? [toSummaryDto(movie, definitions, now)] : [];
+        return movie ? [toSummaryDto(movie, definitions, now, viewer.language)] : [];
       }),
     };
   }
@@ -150,12 +152,12 @@ export class MoviesService implements MoviesApi {
    * Browsing by genre and/or decade through TMDB's discover endpoint (cached for a few hours),
    * falling back to titles already in Postgres when TMDB is unavailable or not configured.
    */
-  async discover(input: DiscoverMoviesInput, _viewer: Viewer): Promise<MovieDiscoverDto> {
+  async discover(input: DiscoverMoviesInput, viewer: Viewer): Promise<MovieDiscoverDto> {
     const now = new Date();
     const genre = findGenre(input.genre);
     const [definitions, theme, person] = await Promise.all([
       this.sources.definitions(),
-      input.keyword !== undefined ? this.themeInfo(input.keyword) : null,
+      input.keyword !== undefined ? this.themeInfo(input.keyword, viewer.language) : null,
       input.person !== undefined ? this.personInfo(input.person) : null,
     ]);
     const base = {
@@ -194,7 +196,7 @@ export class MoviesService implements MoviesApi {
           origin: 'tmdb',
           results: found.movieIds.flatMap((id) => {
             const movie = movies.get(id);
-            return movie ? [toSummaryDto(movie, definitions, now)] : [];
+            return movie ? [toSummaryDto(movie, definitions, now, viewer.language)] : [];
           }),
         };
       } catch (error) {
@@ -219,7 +221,7 @@ export class MoviesService implements MoviesApi {
     const movies = await this.cache.getMany(ids);
     const results = ids.flatMap((id) => {
       const movie = movies.get(id);
-      return movie ? [toSummaryDto(movie, definitions, now)] : [];
+      return movie ? [toSummaryDto(movie, definitions, now, viewer.language)] : [];
     });
     return {
       ...base,
@@ -249,18 +251,25 @@ export class MoviesService implements MoviesApi {
       this.sources.definitions(),
       this.preferences.resolveFor(viewer.userId),
     ]);
-    return toDetailDto(movie, definitions, this.registry.configuredMap(), preferences, now);
+    return toDetailDto(
+      movie,
+      definitions,
+      this.registry.configuredMap(),
+      preferences,
+      now,
+      viewer.language,
+    );
   }
 
-  trending(): Promise<MovieListDto> {
-    return this.list('trending');
+  trending(viewer: Viewer): Promise<MovieListDto> {
+    return this.list('trending', viewer);
   }
 
-  popular(): Promise<MovieListDto> {
-    return this.list('popular');
+  popular(viewer: Viewer): Promise<MovieListDto> {
+    return this.list('popular', viewer);
   }
 
-  private async list(list: CatalogList): Promise<MovieListDto> {
+  private async list(list: CatalogList, viewer: Viewer): Promise<MovieListDto> {
     let entries = await this.repository.getList(list);
     if (entries.movieIds.length === 0 && this.tmdb.isConfigured()) {
       // First run before the worker's catalog sync: fill the list once, shared by concurrent requests.
@@ -283,7 +292,7 @@ export class MoviesService implements MoviesApi {
       syncedAt: entries.syncedAt?.toISOString() ?? null,
       movies: entries.movieIds.flatMap((id) => {
         const movie = movies.get(id);
-        return movie ? [toSummaryDto(movie, definitions, now)] : [];
+        return movie ? [toSummaryDto(movie, definitions, now, viewer.language)] : [];
       }),
     };
   }
@@ -340,7 +349,7 @@ export class MoviesService implements MoviesApi {
   }
 
   private async searchTmdb(query: string, page: number, now: Date): Promise<CachedSearch> {
-    const key = `search:tmdb:v1:${page}:${query.toLowerCase()}`;
+    const key = `search:tmdb:v2:${page}:${query.toLowerCase()}`;
     const cached = await this.redis.client.get(key).catch(() => null);
     if (cached) {
       const parsed = JSON.parse(cached) as CachedSearch;
@@ -364,11 +373,11 @@ export class MoviesService implements MoviesApi {
    * A theme's name, cached for a week. Unknown IDs are a 404; when TMDB can't be reached the list
    * still loads, just without the name.
    */
-  private async themeInfo(keywordId: number): Promise<ThemeDto | null> {
+  private async themeInfo(keywordId: number, language: Language): Promise<ThemeDto | null> {
     const keyword = await this.cachedLookup(`theme:tmdb:v1:${keywordId}`, () =>
       this.tmdb.getKeyword(keywordId),
     );
-    return keyword ? { tmdbId: keyword.id, name: keyword.name } : null;
+    return keyword ? toThemeDtos([keyword], language)[0]! : null;
   }
 
   private async personInfo(personId: number): Promise<BrowsePersonDto | null> {
@@ -418,7 +427,7 @@ export class MoviesService implements MoviesApi {
   ): Promise<CachedDiscover & { roles: BrowsePersonDto['roles']; role: PersonRoleFilter }> {
     const personId = input.person!;
     const { sort, page } = input;
-    const key = `person-movies:tmdb:v1:${personId}:${isoDay(now)}`;
+    const key = `person-movies:tmdb:v2:${personId}:${isoDay(now)}`;
     const cached = await this.redis.client.get(key).catch(() => null);
     let credits: { cast: TmdbPersonMovieCredit[]; crew: TmdbPersonMovieCredit[] };
     if (cached) {
@@ -455,7 +464,7 @@ export class MoviesService implements MoviesApi {
    * The movie guide's results: TMDB's catalog filtered by the visitor's answers. When too few
    * movies match, it leaves out the least important answers and says which.
    */
-  async guide(input: GuideInput, _viewer: Viewer): Promise<GuideResultDto> {
+  async guide(input: GuideInput, viewer: Viewer): Promise<GuideResultDto> {
     const now = new Date();
     let found: CachedGuidePage;
     try {
@@ -487,13 +496,14 @@ export class MoviesService implements MoviesApi {
         const streams = [...(watch?.stream ?? []), ...(watch?.free ?? [])];
         return [
           {
-            movie: toSummaryDto(movie, definitions, now),
+            movie: toSummaryDto(movie, definitions, now, viewer.language),
             matchesAll: found.dropped.length === 0 || exact.has(id),
             runtimeMinutes: movie.runtimeMinutes,
             fsk: movie.germany?.fsk ?? null,
-            tags: (movie.themes ?? [])
-              .filter((theme) => tagIds.has(theme.id))
-              .map((theme) => ({ tmdbId: theme.id, name: theme.name })),
+            tags: toThemeDtos(
+              (movie.themes ?? []).filter((theme) => tagIds.has(theme.id)),
+              viewer.language,
+            ),
             streamOn:
               providerIds.size > 0
                 ? streams.filter((offer) => providerIds.has(offer.providerId))
@@ -507,7 +517,7 @@ export class MoviesService implements MoviesApi {
   private async guidePage(input: GuideInput, now: Date): Promise<CachedGuidePage> {
     const { page, services, ...answers } = input;
     const key = [
-      'guide:tmdb:v1',
+      'guide:tmdb:v2',
       isoDay(now),
       ...(['who', 'mood', 'kind', 'story', 'style', 'length', 'era'] as const).map(
         (question) => answers[question] ?? '-',
@@ -586,7 +596,9 @@ export class MoviesService implements MoviesApi {
   private async withDetails(movies: readonly CachedMovie[], now: Date): Promise<CachedMovie[]> {
     const result = [...movies];
     const missing = result.flatMap((movie, index) =>
-      movie.detailsFetchedAt && movie.germany && movie.themes ? [] : [index],
+      movie.detailsFetchedAt && movie.germany && movie.themes && movie.germanFetchedAt
+        ? []
+        : [index],
     );
     const worker = async () => {
       for (let index = missing.shift(); index !== undefined; index = missing.shift()) {
@@ -601,7 +613,7 @@ export class MoviesService implements MoviesApi {
   private async discoverTmdb(input: DiscoverMoviesInput, now: Date): Promise<CachedDiscover> {
     const params = discoverParams(input, now);
     const key = [
-      'discover:tmdb:v2',
+      'discover:tmdb:v3',
       input.genre ?? '-',
       input.decade ?? '-',
       input.keyword ?? '-',

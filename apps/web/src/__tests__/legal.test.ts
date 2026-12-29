@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legalLanguage, legalOwner } from '@/lib/legal';
+import { legalOwner } from '@/lib/legal';
 
 describe('legal pages', () => {
   const env = {
@@ -23,12 +23,5 @@ describe('legal pages', () => {
     expect(legalOwner({ ...env, VITE_LEGAL_NAME: ' ' })).toBe(null);
     expect(legalOwner({ ...env, VITE_LEGAL_ADDRESS: ' ; ' })).toBe(null);
     expect(legalOwner({ ...env, VITE_LEGAL_EMAIL: 'nope' })).toBe(null);
-  });
-
-  it('shows German to German browsers unless the address says otherwise', () => {
-    expect(legalLanguage(undefined, 'de-DE')).toBe('de');
-    expect(legalLanguage(undefined, 'en-GB')).toBe('en');
-    expect(legalLanguage('en', 'de-DE')).toBe('en');
-    expect(legalLanguage('fr', 'fr-FR')).toBe('en');
   });
 });

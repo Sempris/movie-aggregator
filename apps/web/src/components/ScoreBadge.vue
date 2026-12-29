@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 defineProps<{ score: number | null; pending?: boolean }>();
 </script>
@@ -10,9 +11,9 @@ defineProps<{ score: number | null; pending?: boolean }>();
     :aria-label="
       score === null
         ? pending
-          ? 'Score loading'
-          : 'No score yet'
-        : `Your score ${Math.round(score)}`
+          ? t.score.loading
+          : t.score.notYet
+        : t.score.yours(Math.round(score))
     "
   >
     <span

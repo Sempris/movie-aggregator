@@ -199,6 +199,10 @@ request. Guests keep preferences in `localStorage`; signed-in users sync them (d
   every 24 h (all configurable). Only titles someone viewed in the last 30 days or that are on a list are
   refreshed, so the budget isn't spent on search results nobody opened.
 - **Catalog sync:** every 6 hours the worker pulls TMDB's trending and popular lists.
+- **Languages:** English and German. German browsers get German; the DE/EN button or a link with `?lang=de`
+  changes it. The site's texts are in `apps/web/src/lib/messages.en.ts` and `messages.de.ts` (TypeScript fails when
+  one is missing), names that arrive in English in `labels.ts`. German titles, descriptions, posters and trailers
+  come from TMDB; theme tags are translated in `apps/api/src/movies/theme-names.de.ts`.
 - **Movie guide (`/guide`):** the questions and their order live in `packages/shared/src/guide.ts`; what each
   answer searches for on TMDB (genres, theme tags, FSK limit, German streaming services) is in
   `apps/api/src/movies/guide-query.ts`. When too few movies match, it leaves out the release years, length and

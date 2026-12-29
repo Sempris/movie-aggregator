@@ -9,8 +9,10 @@ import { initAnalytics } from './lib/analytics';
 import { initTheme } from './lib/theme';
 import { initVisitStats } from './lib/visitStats';
 import { router } from './router';
+import { initLanguage } from './lib/i18n';
 
 initTheme();
+initLanguage(router);
 
 const app = createApp(App);
 const pinia = createPinia();

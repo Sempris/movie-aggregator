@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { MovieDetailDto } from '@ratemix/shared';
 import { computed } from 'vue';
-import { channelColor, formatVotes, relativeTime } from '@/lib/format';
+import { channelColor, formatRaw, formatVotes, relativeTime } from '@/lib/format';
 import { useSourcePreferencesStore } from '@/stores/sourcePreferences';
 import { useSourcesStore } from '@/stores/sources';
+import { t } from '@/lib/i18n';
 
 const props = defineProps<{ movie: MovieDetailDto }>();
 const sources = useSourcesStore();
@@ -15,8 +16,8 @@ const rows = computed(() =>
     const provider = props.movie.providers.find((entry) => entry.provider === source.provider);
     let note: string | null = null;
     if (!rating) {
-      if (provider?.status === 'queued') note = 'Fetching now';
-      else note = provider?.message ?? 'No score for this title';
+      if (provider?.status === 'queued') note = t.sources.fetching;
+      else note = provider?.message ?? t.sources.noScore;
     }
     return {
       source,
@@ -32,20 +33,19 @@ const rows = computed(() =>
 <template>
   <section class="flex flex-col gap-3" aria-labelledby="source-details-heading">
     <h2 id="source-details-heading" class="display-condensed text-2xl">
-      Where the numbers come from
+      {{ t.sources.title }}
     </h2>
     <p class="max-w-prose text-sm text-ink-2">
-      Each source keeps its own scale. RateMix converts every score to 0–100 before mixing, so a
-      7.8/10 counts as 78. Rotten Tomatoes measures how many critics liked a film, not how much.
+      {{ t.sources.text }}
     </p>
     <div class="overflow-x-auto rounded-md border border-seam bg-strip">
       <table class="w-full min-w-[22rem] text-left text-sm">
         <thead class="text-xs text-ink-2">
           <tr class="border-b border-seam">
-            <th scope="col" class="px-4 py-2 font-medium">Source</th>
-            <th scope="col" class="px-4 py-2 font-medium">Their score</th>
-            <th scope="col" class="px-4 py-2 font-medium">On 0–100</th>
-            <th scope="col" class="px-4 py-2 font-medium">Details</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ t.sources.source }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ t.sources.theirScore }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ t.sources.scale }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ t.sources.details }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-seam">
@@ -59,12 +59,14 @@ const rows = computed(() =>
                 <span>
                   {{ row.source.displayName }}
                   <span v-if="row.source.deliveredVia" class="block text-xs font-normal text-ink-2">
-                    Delivered by {{ row.source.deliveredVia }}
+                    {{ t.sources.deliveredBy(row.source.deliveredVia) }}
                   </span>
                 </span>
               </span>
             </th>
-            <td class="numerals px-4 py-3 text-lg">{{ row.rating?.rawDisplay ?? '–' }}</td>
+            <td class="numerals px-4 py-3 text-lg">
+              {{ row.rating ? formatRaw(row.rating.rawDisplay) : '–' }}
+            </td>
             <td class="px-4 py-3">
               <span v-if="row.rating" class="flex items-center gap-2">
                 <span class="numerals w-8 text-lg">{{
@@ -88,13 +90,16 @@ const rows = computed(() =>
             <td class="px-4 py-3 text-ink-2">
               <template v-if="row.rating">
                 {{
-                  [formatVotes(row.rating.voteCount), row.updated ? `updated ${row.updated}` : null]
+                  [
+                    formatVotes(row.rating.voteCount),
+                    row.updated ? t.sources.updated(row.updated) : null,
+                  ]
                     .filter(Boolean)
                     .join(', ')
                 }}
               </template>
               <template v-else>{{ row.note }}</template>
-              <span v-if="!row.enabled" class="block text-xs">Off in your mix</span>
+              <span v-if="!row.enabled" class="block text-xs">{{ t.sources.offInMix }}</span>
             </td>
           </tr>
         </tbody>

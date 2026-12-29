@@ -7,6 +7,7 @@ import { useSourcesStore } from '@/stores/sources';
 import ChannelStrip from './ChannelStrip.vue';
 import MasterReadout from './MasterReadout.vue';
 import MixSummary from './MixSummary.vue';
+import { t } from '@/lib/i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -54,7 +55,7 @@ function ratingFor(sourceId: string) {
   >
     <div
       role="group"
-      aria-label="Rating sources"
+      :aria-label="t.mixer.sources"
       :class="
         layout === 'console'
           ? 'grid grid-cols-1 divide-y divide-seam sm:grid-cols-5 sm:divide-x sm:divide-y-0'
@@ -109,10 +110,10 @@ function ratingFor(sourceId: string) {
         class="self-start text-sm font-medium text-ink-2 underline decoration-seam underline-offset-4 hover:text-ink hover:decoration-ink"
         @click="preferences.reset()"
       >
-        Reset: all sources on, equal weight
+        {{ t.mixer.reset }}
       </button>
       <p v-else class="text-sm text-ink-2">
-        Every source counts equally. Move a fader to change that.
+        {{ t.mixer.equal }}
       </p>
     </div>
   </div>
