@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { type BrowseSort, findGenre, isDecade, isPersonRoleFilter } from '@ratemix/shared';
+import {
+  type BrowseSort,
+  decadeLabel,
+  findGenre,
+  isDecade,
+  isPersonRoleFilter,
+} from '@ratemix/shared';
 import { useTitle } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import MovieCard from '@/components/MovieCard.vue';
 import { type DiscoverFilter, useDiscover } from '@/composables/useDiscover';
+import { browseLink } from '@/lib/browse';
 import { departmentName, genreName, roleName } from '@/lib/labels';
 import { t } from '@/lib/i18n';
 
 /**
- * A list of movies in one genre (/genres/horror), decade (/decades/1980s), theme
- * (/themes/9715/superhero) or with one person (/people/287/brad-pitt).
+ * A list of movies in one genre (/genres/horror), decade (/decades/1980s) or both
+ * (/genres/horror/1980s), with one theme (/themes/9715/superhero) or one person
+ * (/people/287/brad-pitt).
  */
 const props = defineProps<{ genre?: string; decade?: number; keyword?: number; person?: number }>();
 const route = useRoute();
@@ -27,7 +35,14 @@ const requestedRole = computed(() =>
 );
 
 const filter = computed<DiscoverFilter | null>(() => {
-  if (genre.value) return { genre: genre.value.slug, sort: sort.value };
+  // One bad part of the link makes the whole list unknown, rather than showing a wider one.
+  if (props.genre !== undefined && !genre.value) return null;
+  if (props.decade !== undefined && validDecade.value === null) return null;
+  if (genre.value) {
+    return validDecade.value === null
+      ? { genre: genre.value.slug, sort: sort.value }
+      : { genre: genre.value.slug, decade: validDecade.value, sort: sort.value };
+  }
   if (validDecade.value !== null) return { decade: validDecade.value, sort: sort.value };
   if (props.keyword) return { keyword: props.keyword, sort: sort.value };
   if (props.person) {
@@ -42,11 +57,24 @@ const list = useDiscover(filter);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const heading = computed(() => {
-  if (genre.value) return genreName(genre.value.name);
+  if (genre.value) {
+    const name = genreName(genre.value.name);
+    return validDecade.value === null ? name : t.browse.genreDecade(name, validDecade.value);
+  }
   if (validDecade.value !== null) return t.browse.decade(validDecade.value);
   if (props.keyword) return list.theme.value ? capitalize(list.theme.value.name) : t.browse.theme;
   if (props.person) return list.person.value?.name ?? t.browse.movies;
   return '';
+});
+/** With a genre and a decade: the two wider lists, offered when nothing matches both. */
+const widerLists = computed(() => {
+  if (!genre.value || validDecade.value === null) return [];
+  const { slug, name } = genre.value;
+  const decade = decadeLabel(validDecade.value);
+  return [
+    { label: genreName(name), to: browseLink({ genre: slug, decade: null }, route) },
+    { label: t.browse.decade(validDecade.value), to: browseLink({ genre: null, decade }, route) },
+  ];
 });
 const kindLabel = computed(() => (props.keyword ? t.browse.theme : null));
 const personInfo = computed(() => (props.person ? list.person.value : null));
@@ -233,7 +261,19 @@ const roleOptions = computed(() => {
           class="aspect-[2/3] animate-pulse rounded-sm bg-well"
         />
       </ul>
-      <p v-else-if="list.movies.value.length === 0" class="text-ink-2">{{ t.browse.empty }}</p>
+      <div v-else-if="list.movies.value.length === 0" class="flex flex-col gap-3 text-ink-2">
+        <p>{{ t.browse.empty }}</p>
+        <p v-if="widerLists.length" class="flex flex-wrap gap-x-4 gap-y-2">
+          {{ t.browse.seeInstead }}
+          <RouterLink
+            v-for="wider in widerLists"
+            :key="wider.label"
+            :to="wider.to"
+            class="font-semibold text-ink underline underline-offset-4"
+            >{{ wider.label }}</RouterLink
+          >
+        </p>
+      </div>
       <template v-else>
         <ul
           class="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 lg:grid-cols-6"

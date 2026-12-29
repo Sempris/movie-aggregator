@@ -175,6 +175,8 @@ export const en = {
     notFoundText: 'Pick a genre or a decade from the rows at the top of the page.',
     decade: (start: number) => `The ${start}s`,
     decadeShort: (start: number) => `${start}s`,
+    genreDecade: (genre: string, start: number) => `${start}s ${genre}`,
+    removeFilter: '(remove filter)',
     theme: 'Theme',
     movies: 'Movies',
     knownFor: (department: string) => `Known for ${department.toLowerCase()}`,
@@ -188,6 +190,7 @@ export const en = {
     kindOfWork: 'Kind of work',
     allRoles: 'All roles',
     empty: 'No titles found here yet.',
+    seeInstead: 'See instead:',
     loadMore: 'Load more',
   },
   guide: {

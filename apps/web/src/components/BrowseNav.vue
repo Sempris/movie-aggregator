@@ -3,29 +3,27 @@ import { decadeLabel, decades } from '@ratemix/shared';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import BrowseStrip from '@/components/BrowseStrip.vue';
-import type { BrowseItem } from '@/lib/browse';
+import { browseItems } from '@/lib/browse';
 import { genreList } from '@/lib/labels';
 import { t } from '@/lib/i18n';
 
-/** The header's genre and decade rows; each link opens a filtered list. */
+/** The header's genre and decade rows. One choice from each can be combined into one list. */
 const route = useRoute();
 
-const genreItems = computed<BrowseItem[]>(() =>
-  genreList().map((genre) => ({
-    key: genre.slug,
-    label: genre.name,
-    to: { name: 'genre', params: { slug: genre.slug } },
-    active: route.name === 'genre' && route.params['slug'] === genre.slug,
-  })),
+const genreItems = computed(() =>
+  browseItems(
+    'genre',
+    genreList().map((genre) => ({ value: genre.slug, label: genre.name })),
+    route,
+  ),
 );
 
-const decadeItems = computed<BrowseItem[]>(() =>
-  decades().map((start) => ({
-    key: String(start),
-    label: t.browse.decadeShort(start),
-    to: { name: 'decade', params: { decade: decadeLabel(start) } },
-    active: route.name === 'decade' && route.params['decade'] === decadeLabel(start),
-  })),
+const decadeItems = computed(() =>
+  browseItems(
+    'decade',
+    decades().map((start) => ({ value: decadeLabel(start), label: t.browse.decadeShort(start) })),
+    route,
+  ),
 );
 </script>
 

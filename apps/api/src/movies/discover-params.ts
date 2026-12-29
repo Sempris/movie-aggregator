@@ -30,6 +30,27 @@ function topMinVotes(
   return genre ? Math.max(10, Math.round(byDecade / 2)) : byDecade;
 }
 
+/** Fewer titles than this (two full rows on a wide screen) looks like a broken list. */
+export const SHORT_LIST = 12;
+
+/**
+ * Lower vote minimums to try while a list is short, strictest first. Some genres have few well-known titles in a
+ * decade (1980s documentaries), so a top-rated genre and decade pair lowers its bar step by step
+ * until the list isn't short. Every page of a list walks the same steps, so pages stay consistent.
+ */
+export function lowerVoteTiers(
+  input: Pick<DiscoverMoviesInput, 'genre' | 'decade'> & { sort: BrowseSort },
+  minVotes: number,
+): number[] {
+  if (input.sort !== 'top' || !input.genre || input.decade === undefined) return [];
+  const tiers: number[] = [];
+  for (let next = minVotes; next > 10;) {
+    next = Math.max(10, Math.round(next / 4));
+    tiers.push(next);
+  }
+  return tiers;
+}
+
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 /**

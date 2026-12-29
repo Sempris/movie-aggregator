@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PERSON_TOP_MIN_VOTES,
   discoverParams,
+  lowerVoteTiers,
   personRoles,
   rankPersonMovies,
 } from './discover-params';
@@ -43,6 +44,21 @@ describe('discoverParams', () => {
     ).toBe(150);
     expect(discoverParams({ genre: 'horror', sort: 'popular', page: 1 }, now).minVotes).toBe(50);
     expect(discoverParams({ decade: 1920, sort: 'popular', page: 1 }, now).minVotes).toBe(10);
+  });
+});
+
+describe('lowerVoteTiers', () => {
+  it('lowers the bar step by step for a top-rated genre and decade pair', () => {
+    expect(lowerVoteTiers({ genre: 'western', decade: 1980, sort: 'top' }, 500)).toEqual([
+      125, 31, 10,
+    ]);
+    expect(lowerVoteTiers({ genre: 'music', decade: 1910, sort: 'top' }, 15)).toEqual([10]);
+  });
+
+  it('keeps the bar for a single filter and for most popular', () => {
+    expect(lowerVoteTiers({ genre: 'western', sort: 'top' }, 1000)).toEqual([]);
+    expect(lowerVoteTiers({ decade: 1980, sort: 'top' }, 1000)).toEqual([]);
+    expect(lowerVoteTiers({ genre: 'western', decade: 1980, sort: 'popular' }, 50)).toEqual([]);
   });
 });
 

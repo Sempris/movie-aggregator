@@ -117,12 +117,96 @@ test.describe('browsing by genre and decade', () => {
     expect(requests.at(-1)).toEqual({ decade: 1980, sort: 'top', page: 1 });
   });
 
+  test('a genre and a decade combine, in either order, and each can be removed', async ({
+    page,
+  }) => {
+    const requests = await mockBrowsing(page);
+    await page.goto('/genres/horror?sort=popular');
+    const genres = page.getByRole('list', { name: 'Genres' });
+    const decades = page.getByRole('list', { name: 'Decades' });
+    const title = page.getByTestId('browse-title');
+
+    // Adding a decade keeps the genre and the sorting.
+    await decades.getByRole('link', { name: '1980s' }).click();
+    await expect(page).toHaveURL(/\/genres\/horror\/1980s\?sort=popular$/);
+    await expect(title).toHaveText('1980s Horror');
+    await expect(page.getByTestId('browse-grid').getByRole('listitem')).toHaveCount(20);
+    await expect
+      .poll(() => requests.at(-1))
+      .toEqual({ genre: 'horror', decade: 1980, sort: 'popular', page: 1 });
+    const horror = genres.getByRole('link', { name: 'Horror (remove filter)' });
+    const eighties = decades.getByRole('link', { name: '1980s (remove filter)' });
+    await expect(horror).toHaveAttribute('aria-current', 'true');
+    await expect(eighties).toHaveAttribute('aria-current', 'true');
+
+    // The rows scroll by themselves; the page never becomes wider than the screen.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+
+    // More pages and the sort buttons stay inside the combined list.
+    await page.getByRole('button', { name: 'Load more' }).click();
+    await expect
+      .poll(() => requests.at(-1))
+      .toEqual({ genre: 'horror', decade: 1980, sort: 'popular', page: 2 });
+    await page.getByRole('button', { name: 'Top rated' }).click();
+    await expect(page).toHaveURL(/\/genres\/horror\/1980s$/);
+
+    // Another genre replaces the first one and keeps the decade.
+    await genres.getByRole('link', { name: 'Western' }).click();
+    await expect(page).toHaveURL(/\/genres\/western\/1980s$/);
+    await expect(title).toHaveText('1980s Western');
+
+    // Removing the genre leaves the decade; a genre picked there combines again.
+    await genres.getByRole('link', { name: 'Western (remove filter)' }).click();
+    await expect(page).toHaveURL(/\/decades\/1980s$/);
+    await expect(title).toHaveText('The 1980s');
+    await genres.getByRole('link', { name: 'Comedy' }).click();
+    await expect(page).toHaveURL(/\/genres\/comedy\/1980s$/);
+    await eighties.click();
+    await expect(page).toHaveURL(/\/genres\/comedy$/);
+    await expect(title).toHaveText('Comedy');
+    await expect.poll(() => requests.at(-1)).toEqual({ genre: 'comedy', sort: 'top', page: 1 });
+  });
+
+  test('a combination without titles offers the genre and the decade alone', async ({ page }) => {
+    await mockTrpc(page, {
+      ...defaultHandlers,
+      'movies.discover': () => ({
+        genre: 'music',
+        decade: 1910,
+        theme: null,
+        person: null,
+        sort: 'top',
+        page: 1,
+        totalPages: 1,
+        totalResults: 0,
+        origin: 'tmdb',
+        results: [],
+      }),
+    });
+    await page.goto('/genres/music/1910s');
+    const main = page.getByRole('main');
+    await expect(main.getByText('No titles found here yet.')).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Music' })).toHaveAttribute(
+      'href',
+      '/genres/music',
+    );
+    await expect(main.getByRole('link', { name: 'The 1910s' })).toHaveAttribute(
+      'href',
+      '/decades/1910s',
+    );
+  });
+
   test('unknown genres and decades show a clear message', async ({ page }) => {
     await mockBrowsing(page);
     await page.goto('/genres/tv-movie');
     await expect(page.getByRole('heading', { name: "This list doesn't exist" })).toBeVisible();
-    await page.goto('/decades/1890s');
-    await expect(page.getByRole('heading', { name: "This list doesn't exist" })).toBeVisible();
+    for (const path of ['/decades/1890s', '/genres/horror/1890s', '/genres/tv-movie/1980s']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: "This list doesn't exist" })).toBeVisible();
+    }
   });
 
   test('the home page shows a random genre between Trending and Popular', async ({ page }) => {

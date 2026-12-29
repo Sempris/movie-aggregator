@@ -12,10 +12,16 @@ export const router = createRouter({
       props: (route) => ({ tmdbId: Number(route.params['tmdbId']) }),
     },
     {
-      path: '/genres/:slug',
+      // /genres/horror, or together with a decade: /genres/horror/1980s
+      path: '/genres/:slug/:decade(\\d{4}s)?',
       name: 'genre',
       component: () => import('./views/BrowseView.vue'),
-      props: (route) => ({ genre: String(route.params['slug']) }),
+      props: (route) => ({
+        genre: String(route.params['slug']),
+        decade: route.params['decade']
+          ? Number(String(route.params['decade']).slice(0, 4))
+          : undefined,
+      }),
     },
     {
       // /decades/1980s
